@@ -62,7 +62,7 @@ const BrandLink = styled(Link)`
     background: var(--bg_control);
   }
 
-  @media (max-width: 1120px) {
+  @media (max-width: 760px) {
     span {
       display: none;
     }

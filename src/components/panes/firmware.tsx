@@ -28,6 +28,7 @@ import {
 } from 'src/store/firmwareSlice';
 import {formatNumberAsHex} from 'src/utils/format';
 import {formatKeycodesVersion} from 'src/utils/keycodes-version';
+import {isOfflineDevicePath} from 'src/utils/offline-studio';
 import {
   CIDOO_QK61_V2_CUSTOM_KEYCODES,
   CIDOO_QK61_V2_JSON_FILENAME,
@@ -419,7 +420,9 @@ export const FirmwarePane: React.FC = () => {
   const [showJson, setShowJson] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
 
-  const isQk61Connected = isCidooQk61V2Vpid(selectedDevice?.vendorProductId);
+  const isOffline = isOfflineDevicePath(selectedDevice?.path);
+  const isQk61Connected =
+    !isOffline && isCidooQk61V2Vpid(selectedDevice?.vendorProductId);
   const rawJsonString = useMemo(
     () => JSON.stringify(CIDOO_QK61_V2_RAW_DEFINITION, null, 2),
     [],
@@ -616,14 +619,14 @@ export const FirmwarePane: React.FC = () => {
             <StatCard>
               <StatLabel>{uk ? 'Статус прошивки (Live)' : 'Live Firmware Status'}</StatLabel>
               <StatValue>
-                {selectedDevice
+                {isQk61Connected && selectedDevice
                   ? `VIA v${selectedDevice.protocol}`
                   : uk
                     ? 'Очікує USB / 2.4G'
                     : 'Waiting USB / 2.4G'}
               </StatValue>
               <StatMeta>
-                {selectedDevice
+                {isQk61Connected && selectedDevice
                   ? `${uk ? 'FW:' : 'FW:'} ${
                       firmwareVersion !== undefined
                         ? formatNumberAsHex(firmwareVersion, 8)
