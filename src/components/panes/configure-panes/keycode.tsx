@@ -46,6 +46,7 @@ import {
 import {keymapExtras} from 'src/utils/keymap-extras';
 import {getNextKey} from 'src/utils/keyboard-rendering';
 import {useTranslation} from 'react-i18next';
+
 const KeycodeList = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(56px, 64px));
@@ -61,22 +62,29 @@ const MenuContainer = styled.div`
 
 const Keycode = styled(Button)<{disabled: boolean}>`
   width: 100%;
-  height: 54px;
+  height: 56px;
   line-height: 1.2;
   font-size: 13px;
   border: 1px solid var(--border_color_icon);
+  border-bottom-width: 2px;
   background: var(--bg_control);
   color: var(--color_label-highlighted);
   margin: 0;
   box-shadow: none;
   position: relative;
-  border-radius: 8px;
-  transition: border-color 0.14s ease, transform 0.14s ease;
-  &:hover {
-    border-color: var(--color_accent);
-    transform: translate3d(0, -1px, 0);
+  border-radius: 6px;
+  transition: border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out),
+    transform 120ms var(--ease-out);
+  &:hover:not(:disabled) {
+    transform: none;
+    border-color: var(--color_accent-text, var(--color_accent));
+    background: var(--bg_outside-accent);
   }
-  ${(props: any) => props.disabled && `cursor:not-allowed;filter:opacity(50%);`}
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  ${(props: any) => props.disabled && `cursor:not-allowed;filter:opacity(45%);`}
 `;
 
 const KeycodeContent = styled.div`
@@ -87,18 +95,30 @@ const KeycodeContent = styled.div`
 
 const CustomKeycode = styled(Button)`
   width: 100%;
-  height: 54px;
+  height: 56px;
   line-height: 1.2;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 13px;
   border: 1px solid var(--color_accent);
+  border-bottom-width: 2px;
   background: var(--color_accent);
   color: var(--color_inside-accent);
   margin: 0;
+  box-shadow: none;
+  transition: opacity 140ms var(--ease-out), transform 120ms var(--ease-out);
+
+  &:hover {
+    transform: none;
+    opacity: 0.92;
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
 `;
 
 const KeycodeContainer = styled.div`
-  padding: 12px 16px 24px 16px;
+  padding: 16px 16px 24px;
 `;
 
 const KeycodeToolbar = styled.div`
@@ -109,7 +129,7 @@ const KeycodeToolbar = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 16px;
+  padding: 12px 16px;
   background: var(--bg_menu);
   border-bottom: 1px solid var(--border_color_cell);
 `;
@@ -119,26 +139,28 @@ const SearchInputWrapper = styled.div`
   display: flex;
   align-items: center;
   flex: 1;
-  max-width: 340px;
+  max-width: 320px;
 `;
 
 const SearchInput = styled.input`
   width: 100%;
-  height: 34px;
+  height: 36px;
   padding: 0 32px 0 12px;
   border-radius: 8px;
-  border: 1px solid var(--border_color_cell);
+  border: 1px solid var(--border_color_icon);
   background: var(--bg_control);
   color: var(--color_label-highlighted);
   font-size: 13px;
   box-sizing: border-box;
+  transition: border-color 140ms var(--ease-out);
 
   &::placeholder {
-    color: var(--color_label);
+    color: var(--color_muted, var(--color_label));
   }
 
   &:focus {
-    border-color: var(--color_accent);
+    outline: none;
+    border-color: var(--color_accent-text, var(--color_accent));
   }
 `;
 
@@ -150,7 +172,7 @@ const ClearSearchButton = styled.button`
   color: var(--color_label);
   cursor: pointer;
   font-size: 14px;
-  padding: 2px 6px;
+  padding: 4px 6px;
 
   &:hover {
     color: var(--color_label-highlighted);
@@ -162,12 +184,13 @@ const KeycodeDesc = styled.div`
   bottom: 0;
   background: var(--bg_menu);
   border-top: 1px solid var(--border_color_cell);
-  color: var(--color_label-highlighted);
+  color: var(--color_label);
+  font-family: var(--font-mono);
   box-sizing: border-box;
-  min-height: 28px;
+  min-height: 32px;
   width: 100%;
   line-height: 1.4;
-  padding: 5px 16px;
+  padding: 8px 16px;
   font-size: 12px;
 `;
 
@@ -194,7 +217,7 @@ export const Pane: FC = () => {
       dispatch(updateSelectedKey(null));
     },
     [],
-  ); // componentWillUnmount equiv
+  );
 
   if (selectedKey !== null && keys[selectedKey].ei !== undefined) {
     return <EncoderPane.Pane />;
@@ -308,7 +331,6 @@ export const KeycodePane: FC = () => {
     });
   }, [normalizedSearch, enabledMenus, selectedDefinition, keycodeLUT]);
 
-  // TODO: improve typing so we can get rid of this
   if (!selectedDefinition || !selectedDevice || !matrixKeycodes) {
     return null;
   }
@@ -376,7 +398,7 @@ export const KeycodePane: FC = () => {
     }
   };
 
-  const handleClick = (code: string, i: number) => {
+  const handleClick = (code: string) => {
     if (code == 'text') {
       setShowKeyTextInputModal(true);
     } else {
@@ -387,7 +409,7 @@ export const KeycodePane: FC = () => {
     }
   };
 
-  const renderKeycode = (keycode: IKeycode, index: number) => {
+  const renderKeycode = (keycode: IKeycode) => {
     const {code} = keycode;
     const lutEntry = keycodeLUT && code ? keycodeLUT[code] : undefined;
     const name = lutEntry ? lutEntry.name : keycode.name;
@@ -396,7 +418,7 @@ export const KeycodePane: FC = () => {
       <Keycode
         key={code}
         disabled={!keycodeInMaster(code, basicKeyToByte) && code != 'text'}
-        onClick={() => handleClick(code, index)}
+        onClick={() => handleClick(code)}
         onMouseOver={() => setMouseOverDesc(title ? `${code}: ${title}` : code)}
         onMouseOut={() => setMouseOverDesc(null)}
       >
@@ -409,7 +431,7 @@ export const KeycodePane: FC = () => {
     return (
       <CustomKeycode
         key="customKeycode"
-        onClick={() => selectedKey !== null && handleClick('text', 0)}
+        onClick={() => selectedKey !== null && handleClick('text')}
         onMouseOver={() => setMouseOverDesc(t('Enter any QMK Keycode'))}
         onMouseOut={() => setMouseOverDesc(null)}
       >
@@ -422,9 +444,7 @@ export const KeycodePane: FC = () => {
     keycodes: IKeycode[],
     selectedCategory: string,
   ) => {
-    const keycodeListItems = keycodes.map((keycode, i) =>
-      renderKeycode(keycode, i),
-    );
+    const keycodeListItems = keycodes.map((keycode) => renderKeycode(keycode));
     switch (selectedCategory) {
       case 'macro': {
         return !macros.isFeatureSupported ? (
@@ -451,13 +471,10 @@ export const KeycodePane: FC = () => {
         return (
           <KeycodeList>
             {selectedDefinition.customKeycodes.map((keycode, idx) => {
-              return renderKeycode(
-                {
-                  ...keycode,
-                  code: `CUSTOM(${idx})`,
-                },
-                idx,
-              );
+              return renderKeycode({
+                ...keycode,
+                code: `CUSTOM(${idx})`,
+              });
             })}
           </KeycodeList>
         );
@@ -483,7 +500,7 @@ export const KeycodePane: FC = () => {
             <SearchInput
               type="text"
               value={searchQuery}
-              placeholder="Search keycodes (e.g. Esc, Vol, MO, KC_A)..."
+              placeholder={t('Search keycodes')}
               aria-label="Search keycodes"
               onFocus={() => dispatch(disableGlobalHotKeys())}
               onBlur={() => dispatch(enableGlobalHotKeys())}
@@ -501,18 +518,18 @@ export const KeycodePane: FC = () => {
           </SearchInputWrapper>
           <span style={{fontSize: 12, color: 'var(--color_label)'}}>
             {selectedKey === null
-              ? 'Select a key above to remap'
-              : 'Click a keycode below to assign'}
+              ? t('Select a key above to remap')
+              : t('Click a keycode below to assign')}
           </span>
         </KeycodeToolbar>
         <KeycodeContainer style={{flex: 1}}>
           {normalizedSearch ? (
             searchResults.length > 0 ? (
               <KeycodeList>
-                {searchResults.map((kc, i) => renderKeycode(kc, i))}
+                {searchResults.map((kc) => renderKeycode(kc))}
               </KeycodeList>
             ) : (
-              <EmptySearch>No keycodes match "{searchQuery}".</EmptySearch>
+              <EmptySearch>No keycodes match “{searchQuery}”</EmptySearch>
             )
           ) : (
             renderSelectedCategory(selectedCategoryKeycodes, selectedCategory)

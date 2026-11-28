@@ -25,7 +25,8 @@ const CircleContainer = styled.div<{
   $progressColor: string;
 }>`
   border-radius: 50%;
-  background-color: var(--bg_icon);
+  background-color: var(--bg_control);
+  border: 1px solid var(--border_color_icon);
   height: ${(props) => props.$containerHeight}px;
   width: ${(props) => props.$containerWidth}px;
   position: relative;
@@ -34,12 +35,6 @@ const CircleContainer = styled.div<{
   display: flex;
   align-items: center;
   justify-content: center;
-
-  animation-duration: 1.5s;
-  animation-name: roll;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
-  animation-timing-function: ease-in-out;
 
   &::after {
     height: ${(props) => props.$containerHeight}px;
@@ -50,7 +45,7 @@ const CircleContainer = styled.div<{
     top: ${(props) => props.$containerHeight + 1}px;
     left: 0;
     right: 0;
-    transition: transform 0.4s ease-out;
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
     transform: translate3d(
       0,
       ${(props) => -(props.$progress || 0) * props.$containerHeight}px,

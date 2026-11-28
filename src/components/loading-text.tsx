@@ -2,8 +2,9 @@ import styled from 'styled-components';
 import {useTranslation} from 'react-i18next';
 
 const LoadingText = styled.div`
-  font-size: 30px;
-  color: var(--color_label-highlighted);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--color_label);
 `;
 
 enum LoadingLabel {

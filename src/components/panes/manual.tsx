@@ -266,12 +266,12 @@ const SHORTCUTS: ShortcutEntry[] = [
 const ScrollArea = styled(SpanOverflowCell)`
   flex: 1;
   border-top: none;
-  padding: 20px 18px 40px;
+  padding: 24px 20px 32px;
 `;
 
 const Container = styled.div`
   width: 100%;
-  max-width: 980px;
+  max-width: 960px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -282,31 +282,31 @@ const HeaderCard = styled.section`
   background: var(--bg_outside-accent);
   border: 1px solid var(--border_color_cell);
   border-radius: 12px;
-  padding: 18px 20px;
+  padding: 20px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
 `;
 
 const TitleBlock = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 `;
 
 const TitleRow = styled.div`
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 `;
 
 const Title = styled.h2`
   margin: 0;
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color_label-highlighted);
 `;
 
@@ -320,8 +320,9 @@ const Subtitle = styled.p`
 
 const LangSwitch = styled.div`
   display: inline-flex;
-  padding: 2px;
-  border-radius: 8px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
   background: var(--bg_menu);
   border: 1px solid var(--border_color_cell);
 `;
@@ -329,9 +330,11 @@ const LangSwitch = styled.div`
 const LangButton = styled.button<{$selected: boolean}>`
   border: none;
   border-radius: 6px;
-  padding: 5px 10px;
+  height: 28px;
+  padding: 0 12px;
+  font-family: var(--font-mono);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   background: ${(props) =>
     props.$selected ? 'var(--color_accent)' : 'transparent'};
@@ -339,6 +342,8 @@ const LangButton = styled.button<{$selected: boolean}>`
     props.$selected
       ? 'var(--color_inside-accent)'
       : 'var(--color_label-highlighted)'};
+  transition: background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
 `;
 
 const ModeGrid = styled.div`
@@ -350,35 +355,38 @@ const ModeGrid = styled.div`
 const ModeCard = styled.div`
   background: var(--bg_menu);
   border: 1px solid var(--border_color_cell);
-  border-radius: 10px;
-  padding: 14px 16px;
+  border-radius: 12px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 `;
 
 const ModePosition = styled.span`
   display: inline-flex;
   align-self: flex-start;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
   background: var(--bg_control);
-  color: var(--color_accent);
+  color: var(--color_accent-text, var(--color_accent));
   border: 1px solid var(--border_color_cell);
 `;
 
 const ModeName = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color_label-highlighted);
 `;
 
 const ModeDesc = styled.div`
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--color_label);
 `;
@@ -387,10 +395,10 @@ const SectionCard = styled.section`
   background: var(--bg_menu);
   border: 1px solid var(--border_color_cell);
   border-radius: 12px;
-  padding: 16px 18px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 `;
 
 const SectionTop = styled.div`
@@ -404,7 +412,8 @@ const SectionTop = styled.div`
 const SectionTitle = styled.h3`
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--color_label-highlighted);
   display: inline-flex;
   align-items: center;
@@ -421,20 +430,22 @@ const SearchBox = styled.div`
 
 const SearchInput = styled.input`
   width: 100%;
-  height: 34px;
-  padding: 0 30px 0 32px;
+  height: 36px;
+  padding: 0 32px;
   border-radius: 8px;
-  border: 1px solid var(--border_color_cell);
+  border: 1px solid var(--border_color_icon);
   background: var(--bg_control);
   color: var(--color_label-highlighted);
   font-size: 13px;
   box-sizing: border-box;
+  transition: border-color 140ms var(--ease-out);
 
   &::placeholder {
-    color: var(--color_label);
+    color: var(--color_muted, var(--color_label));
   }
   &:focus {
-    border-color: var(--color_accent);
+    outline: none;
+    border-color: var(--color_accent-text, var(--color_accent));
   }
 `;
 
@@ -445,53 +456,60 @@ const ClearBtn = styled.button`
   background: transparent;
   color: var(--color_label);
   cursor: pointer;
-  padding: 2px;
+  padding: 4px;
 `;
 
 const FilterPills = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 `;
 
 const FilterPill = styled.button<{$selected: boolean}>`
   border: 1px solid
     ${(props) =>
-      props.$selected ? 'var(--color_accent)' : 'var(--border_color_cell)'};
+      props.$selected ? 'var(--color_accent)' : 'var(--border_color_icon)'};
   background: ${(props) =>
     props.$selected ? 'var(--color_accent)' : 'var(--bg_control)'};
   color: ${(props) =>
     props.$selected
       ? 'var(--color_inside-accent)'
       : 'var(--color_label-highlighted)'};
-  border-radius: 999px;
-  padding: 5px 11px;
+  border-radius: 8px;
+  height: 32px;
+  padding: 0 12px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  transition: border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
+
+  &:hover {
+    border-color: var(--color_accent-text, var(--color_accent));
+  }
 `;
 
 const ShortcutGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
 `;
 
 const ShortcutCard = styled.div`
   background: var(--bg_control);
   border: 1px solid var(--border_color_cell);
-  border-radius: 9px;
-  padding: 11px 13px;
+  border-radius: 8px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 `;
 
 const ComboRow = styled.div`
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
 `;
 
 const KeyCap = styled.kbd`
@@ -500,15 +518,15 @@ const KeyCap = styled.kbd`
   justify-content: center;
   min-width: 24px;
   height: 24px;
-  padding: 0 7px;
-  border-radius: 5px;
+  padding: 0 8px;
+  border-radius: 6px;
   background: var(--bg_menu);
   border: 1px solid var(--border_color_icon);
   border-bottom-width: 2px;
   color: var(--color_label-highlighted);
-  font-family: inherit;
+  font-family: var(--font-mono);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
 `;
 
 const PlusSign = styled.span`
@@ -518,12 +536,13 @@ const PlusSign = styled.span`
 
 const HoldTag = styled.span`
   margin-left: auto;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 6px;
   background: var(--bg_outside-accent);
-  color: var(--color_accent);
+  color: var(--color_accent-text, var(--color_accent));
   border: 1px solid var(--border_color_cell);
 `;
 
@@ -542,10 +561,10 @@ const NoteText = styled.div`
 
 const InfoList = styled.ul`
   margin: 0;
-  padding-left: 18px;
+  padding-left: 20px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   font-size: 13px;
   line-height: 1.5;
   color: var(--color_label-highlighted);
@@ -587,7 +606,7 @@ export const ManualPane: React.FC = () => {
               <TitleRow>
                 <FontAwesomeIcon
                   icon={faBookOpen}
-                  style={{color: 'var(--color_accent)'}}
+                  style={{color: 'var(--color_accent-text, var(--color_accent))'}}
                 />
                 <Title>
                   {uk
@@ -628,7 +647,7 @@ export const ManualPane: React.FC = () => {
               <ModeName>
                 <FontAwesomeIcon
                   icon={faWifi}
-                  style={{marginRight: 7, color: 'var(--color_accent)'}}
+                  style={{color: 'var(--color_accent-text, var(--color_accent))'}}
                 />
                 Bluetooth 5.0 (3 {uk ? 'пристрої' : 'devices'})
               </ModeName>
@@ -646,7 +665,7 @@ export const ManualPane: React.FC = () => {
               <ModeName>
                 <FontAwesomeIcon
                   icon={faKeyboard}
-                  style={{marginRight: 7, color: 'var(--color_accent)'}}
+                  style={{color: 'var(--color_accent-text, var(--color_accent))'}}
                 />
                 {uk ? 'Дротовий USB-C (Рекомендовано для VIA)' : 'Wired USB-C (Recommended for VIA)'}
               </ModeName>
@@ -664,7 +683,7 @@ export const ManualPane: React.FC = () => {
               <ModeName>
                 <FontAwesomeIcon
                   icon={faWifi}
-                  style={{marginRight: 7, color: 'var(--color_accent)'}}
+                  style={{color: 'var(--color_accent-text, var(--color_accent))'}}
                 />
                 2.4GHz {uk ? 'Радіо-донгл' : 'Wireless Dongle'}
               </ModeName>
@@ -698,11 +717,7 @@ export const ManualPane: React.FC = () => {
                 <SearchInput
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={
-                    uk
-                      ? 'Пошук: F1, стрілки, RGB, Mac, заряд…'
-                      : 'Search: F1, arrows, RGB, Mac, battery…'
-                  }
+                  placeholder={uk ? 'Пошук комбінацій' : 'Search shortcuts'}
                 />
                 {query && (
                   <ClearBtn

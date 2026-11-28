@@ -1,4 +1,4 @@
-import {DefinitionVersionMap, KeyColorType} from '@the-via/reader';
+import {DefinitionVersionMap} from '@the-via/reader';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {shallowEqual} from 'react-redux';
 import {
@@ -14,10 +14,8 @@ import {
 } from 'src/store/keymapSlice';
 import {
   getDesignDefinitionVersion,
-  getSelectedTheme,
   getStageHeight,
 } from 'src/store/settingsSlice';
-import {getColorByte} from 'src/utils/color-math';
 import {OVERRIDE_HID_CHECK} from 'src/utils/override';
 import {useSize} from 'src/utils/use-size';
 import styled from 'styled-components';
@@ -32,18 +30,11 @@ import {
 
 const KeyboardBG = styled.div<{
   onClick: () => void;
-  $color: string;
   $visible: boolean;
 }>`
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background: ${(props) => {
-    const [r, g, b] = getColorByte(props.$color);
-    return `radial-gradient(ellipse at 50% 45%, rgba(${r}, ${g}, ${b}, 0.24) 0%, transparent 72%), linear-gradient(180deg, var(--bg_outside-accent) 0%, var(--bg_menu) 100%)`;
-  }};
+  inset: 0;
+  background: var(--bg_outside-accent);
   opacity: ${(props) => (props.$visible ? 1 : 0)};
 `;
 
@@ -76,8 +67,6 @@ export const CanvasRouter = () => {
   const selectedDefinition = useAppSelector(getSelectedDefinition);
   const definitionVersion = useAppSelector(getDesignDefinitionVersion);
   const stageHeight = useAppSelector(getStageHeight);
-  const theme = useAppSelector(getSelectedTheme);
-  const accentColor = useMemo(() => theme[KeyColorType.Accent].c, [theme]);
   const showLoader =
     path === '/' && (!selectedDefinition || loadProgress !== 1);
   const versionDefinitions: DefinitionVersionMap[] = useMemo(
@@ -129,11 +118,7 @@ export const CanvasRouter = () => {
         }}
         ref={attachContainerRef}
       >
-        <KeyboardBG
-          onClick={terrainOnClick}
-          $color={accentColor}
-          $visible={true}
-        />
+        <KeyboardBG onClick={terrainOnClick} $visible={true} />
         <KeyboardGroup
           containerDimensions={containerDimensions}
           configureKeyboardIsSelectable={configureKeyboardIsSelectable}
@@ -182,6 +167,7 @@ const KeyboardGroupContainer = styled.div`
   top: 0;
   left: 0;
 `;
+
 const KeyboardGroup = React.memo((props: any) => {
   const {loadProgress, configureKeyboardIsSelectable, containerDimensions} =
     props;
@@ -189,7 +175,7 @@ const KeyboardGroup = React.memo((props: any) => {
   const ref = useRef<HTMLDivElement>(null);
   const routeX = getRouteX(path);
   const animation = {
-    transition: 'transform 0.25s ease-in-out',
+    transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
     transform: `translate(${routeX}vw, 0px)`,
   };
 
@@ -233,6 +219,7 @@ const KeyboardGroup = React.memo((props: any) => {
     </KeyboardGroupContainer>
   );
 }, shallowEqual);
+
 const Keyboards = React.memo((props: any) => {
   const {dimensions, configureKeyboardIsSelectable} = props;
   return (

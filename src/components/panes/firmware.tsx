@@ -47,7 +47,7 @@ type Lang = 'uk' | 'en';
 const ScrollArea = styled(SpanOverflowCell)`
   flex: 1;
   border-top: none;
-  padding: 20px 18px 36px;
+  padding: 24px 20px 32px;
 `;
 
 const Container = styled.div`
@@ -63,53 +63,61 @@ const HeroCard = styled.section`
   background: var(--bg_outside-accent);
   border: 1px solid var(--border_color_cell);
   border-radius: 12px;
-  padding: 18px 20px;
+  padding: 20px;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
 `;
 
 const HeroTitleRow = styled.div`
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 `;
 
 const HeroTitle = styled.h2`
   margin: 0;
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color_label-highlighted);
 `;
 
 const HeroSub = styled.p`
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   font-size: 13px;
   line-height: 1.5;
   color: var(--color_label);
   max-width: 640px;
 `;
 
+const StatusDot = styled.span<{$active?: boolean}>`
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: ${(props) =>
+    props.$active
+      ? 'var(--color_positive)'
+      : 'var(--color_muted, var(--color_label))'};
+  flex-shrink: 0;
+`;
+
 const StatusBadge = styled.span<{$active?: boolean}>`
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
+  gap: 8px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 500;
-  background: ${(props) =>
-    props.$active ? 'var(--color_accent)' : 'var(--bg_control)'};
-  color: ${(props) =>
-    props.$active
-      ? 'var(--color_inside-accent)'
-      : 'var(--color_label-highlighted)'};
-  border: 1px solid
-    ${(props) =>
-      props.$active ? 'var(--color_accent)' : 'var(--border_color_cell)'};
+  font-variant-numeric: tabular-nums;
+  background: var(--bg_control);
+  color: var(--color_label-highlighted);
+  border: 1px solid var(--border_color_icon);
 `;
 
 const HeaderControls = styled.div`
@@ -121,8 +129,9 @@ const HeaderControls = styled.div`
 
 const LangSwitch = styled.div`
   display: inline-flex;
-  padding: 2px;
-  border-radius: 8px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
   background: var(--bg_menu);
   border: 1px solid var(--border_color_cell);
 `;
@@ -130,9 +139,11 @@ const LangSwitch = styled.div`
 const LangButton = styled.button<{$selected: boolean}>`
   border: none;
   border-radius: 6px;
-  padding: 5px 10px;
+  height: 28px;
+  padding: 0 12px;
+  font-family: var(--font-mono);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   background: ${(props) =>
     props.$selected ? 'var(--color_accent)' : 'transparent'};
@@ -140,12 +151,14 @@ const LangButton = styled.button<{$selected: boolean}>`
     props.$selected
       ? 'var(--color_inside-accent)'
       : 'var(--color_label-highlighted)'};
+  transition: background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
 `;
 
 const ActionRow = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 `;
 
 const PrimaryBtn = styled.button`
@@ -153,7 +166,7 @@ const PrimaryBtn = styled.button`
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 8px;
   border: 1px solid var(--color_accent);
   background: var(--color_accent);
@@ -161,10 +174,14 @@ const PrimaryBtn = styled.button`
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: filter 0.15s ease;
+  transition: opacity 140ms var(--ease-out), transform 120ms var(--ease-out);
 
   &:hover {
-    filter: brightness(0.92);
+    opacity: 0.92;
+  }
+
+  &:active {
+    transform: scale(0.98);
   }
 `;
 
@@ -173,18 +190,25 @@ const SecondaryBtn = styled.button`
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 8px;
-  border: 1px solid var(--border_color_cell);
+  border: 1px solid var(--border_color_icon);
   background: var(--bg_control);
   color: var(--color_label-highlighted);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out),
+    transform 120ms var(--ease-out);
 
   &:hover {
-    border-color: var(--color_accent);
+    border-color: var(--color_accent-text, var(--color_accent));
+    background: var(--bg_outside-accent);
+  }
+
+  &:active {
+    transform: scale(0.98);
   }
 `;
 
@@ -193,19 +217,21 @@ const ExternalBtn = styled.a`
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 8px;
-  border: 1px solid var(--border_color_cell);
+  border: 1px solid var(--border_color_icon);
   background: var(--bg_control);
   color: var(--color_label-highlighted);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
   opacity: 1;
-  transition: border-color 0.15s ease;
+  transition: border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
 
   &:hover {
-    border-color: var(--color_accent);
+    border-color: var(--color_accent-text, var(--color_accent));
+    background: var(--bg_outside-accent);
   }
 `;
 
@@ -218,29 +244,28 @@ const StatsGrid = styled.div`
 const StatCard = styled.div`
   background: var(--bg_menu);
   border: 1px solid var(--border_color_cell);
-  border-radius: 10px;
-  padding: 13px 15px;
+  border-radius: 12px;
+  padding: 16px;
 `;
 
 const StatLabel = styled.div`
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--color_label);
-  margin-bottom: 5px;
+  margin-bottom: 8px;
 `;
 
 const StatValue = styled.div`
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color_label-highlighted);
   font-variant-numeric: tabular-nums;
 `;
 
 const StatMeta = styled.div`
-  margin-top: 3px;
+  margin-top: 4px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--color_label);
 `;
 
@@ -248,7 +273,7 @@ const SectionCard = styled.section`
   background: var(--bg_menu);
   border: 1px solid var(--border_color_cell);
   border-radius: 12px;
-  padding: 16px 18px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -258,14 +283,14 @@ const SectionHeader = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 `;
 
 const SectionTitle = styled.h3`
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color_label-highlighted);
   display: inline-flex;
   align-items: center;
@@ -275,37 +300,44 @@ const SectionTitle = styled.h3`
 const FilterPills = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 `;
 
 const FilterPill = styled.button<{$selected: boolean}>`
   border: 1px solid
     ${(props) =>
-      props.$selected ? 'var(--color_accent)' : 'var(--border_color_cell)'};
+      props.$selected ? 'var(--color_accent)' : 'var(--border_color_icon)'};
   background: ${(props) =>
     props.$selected ? 'var(--color_accent)' : 'var(--bg_control)'};
   color: ${(props) =>
     props.$selected
       ? 'var(--color_inside-accent)'
       : 'var(--color_label-highlighted)'};
-  border-radius: 999px;
-  padding: 4px 10px;
+  border-radius: 8px;
+  height: 32px;
+  padding: 0 12px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  transition: border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
+
+  &:hover {
+    border-color: var(--color_accent-text, var(--color_accent));
+  }
 `;
 
 const KeycodeGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
+  gap: 12px;
 `;
 
 const KeycodeCard = styled.div`
   background: var(--bg_control);
   border: 1px solid var(--border_color_cell);
-  border-radius: 9px;
-  padding: 10px 12px;
+  border-radius: 8px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -320,17 +352,18 @@ const KeycodeTop = styled.div`
 
 const CodeChip = styled.code`
   font-size: 12px;
-  font-weight: 600;
-  color: var(--color_accent);
+  font-weight: 500;
+  font-family: var(--font-mono);
+  color: var(--color_accent-text, var(--color_accent));
   background: var(--bg_menu);
-  padding: 2px 7px;
-  border-radius: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
   border: 1px solid var(--border_color_cell);
 `;
 
 const KeyLabel = styled.span`
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color_label-highlighted);
 `;
 
@@ -342,10 +375,10 @@ const KeyDesc = styled.div`
 
 const StepList = styled.ol`
   margin: 0;
-  padding-left: 18px;
+  padding-left: 20px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   font-size: 13px;
   line-height: 1.5;
   color: var(--color_label-highlighted);
@@ -354,12 +387,12 @@ const StepList = styled.ol`
 const WarningNote = styled.div`
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 12px 16px;
   border-radius: 8px;
   background: var(--bg_outside-accent);
   border: 1px solid var(--border_color_cell);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--color_label-highlighted);
 `;
@@ -464,7 +497,7 @@ export const FirmwarePane: React.FC = () => {
               <HeroTitleRow>
                 <FontAwesomeIcon
                   icon={faMicrochip}
-                  style={{color: 'var(--color_accent)'}}
+                  style={{color: 'var(--color_accent-text, var(--color_accent))'}}
                 />
                 <HeroTitle>
                   {uk
@@ -472,6 +505,7 @@ export const FirmwarePane: React.FC = () => {
                     : 'CIDOO QK61 V2 — Firmware & VIA Definition'}
                 </HeroTitle>
                 <StatusBadge $active={isQk61Connected}>
+                  <StatusDot $active={isQk61Connected} />
                   {isQk61Connected
                     ? uk
                       ? `Підключено (VIA v${selectedDevice?.protocol})`
@@ -688,7 +722,10 @@ export const FirmwarePane: React.FC = () => {
             <WarningNote>
               <FontAwesomeIcon
                 icon={faTriangleExclamation}
-                style={{color: 'var(--color_accent)', marginTop: 2}}
+                style={{
+                  color: 'var(--color_accent-text, var(--color_accent))',
+                  marginTop: 2,
+                }}
               />
               <div>
                 {uk

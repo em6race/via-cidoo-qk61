@@ -36,6 +36,7 @@ import {
   getDesignDefinitionVersion,
   getSelectedTheme,
   getStageHeight,
+  getThemeMode,
 } from 'src/store/settingsSlice';
 import {OVERRIDE_HID_CHECK} from 'src/utils/override';
 import {useSize} from 'src/utils/use-size';
@@ -105,7 +106,8 @@ export const NonSuspenseCanvasRouter = () => {
   const definitionVersion = useAppSelector(getDesignDefinitionVersion);
   const stageHeight = useAppSelector(getStageHeight);
   const theme = useAppSelector(getSelectedTheme);
-  const accentColor = useMemo(() => theme[KeyColorType.Accent].c, [theme]);
+  const themeMode = useAppSelector(getThemeMode);
+  const stageSurfaceColor = themeMode === 'light' ? '#f4f4f5' : '#19191b';
   const showLoader =
     path === '/' && (!selectedDefinition || loadProgress !== 1);
   useGLTF(glbSrc, true, true);
@@ -176,7 +178,7 @@ export const NonSuspenseCanvasRouter = () => {
           <Lights />
           <KeyboardBG
             onClick={terrainOnClick}
-            color={accentColor}
+            color={stageSurfaceColor}
             visible={!hideTerrainBG}
           />
           <OrbitControls enabled={false} />

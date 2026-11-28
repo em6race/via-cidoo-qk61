@@ -62,7 +62,12 @@ export const Pane: FC = () => {
             $selected={selectedMacro === idx}
             onClick={() => setSelectedMacro(idx)}
             key={idx}
-            style={{borderWidth: 0, textAlign: 'center'}}
+            style={{
+              borderWidth: 0,
+              justifyContent: 'center',
+              fontFamily: 'var(--font-mono)',
+              fontVariantNumeric: 'tabular-nums',
+            }}
           >
             {`M${idx}`}
           </SubmenuRow>

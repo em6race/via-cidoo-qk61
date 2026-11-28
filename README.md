@@ -1,65 +1,81 @@
-# [VIA Web Application](https://usevia.app) - Your keyboards best friend
+# CIDOO QK61 V2 · VIA Studio
 
-![android-chrome-192x192](https://user-images.githubusercontent.com/1714072/222621960-ddfb8ee6-a486-4c66-8852-b204ba7c807b.png)
+Персоналізований веб-конфігуратор на базі **VIA** спеціально для механічної клавіатури **CIDOO QK61 V2** (`VID: 0x36B0`, `PID: 0x3035`, `VPID: 917516341`).
 
-[![Azure Static Web Apps CI/CD](https://github.com/the-via/app/actions/workflows/azure.yml/badge.svg)](https://github.com/the-via/app/actions/workflows/azure.yml)
-
-VIA is a powerful, open-source web-based interface for configuring your [QMK](https://qmk.fm)-powered mechanical keyboard. It allows you to customize your keymaps, create macros, and adjust RGB settings (if it has RGB) on the fly, without needing to recompile your keyboard's firmware. This makes keyboard customization easier and more accessible for everyone.
-
-## Getting VIA to support your keyboard
-
-Are you a keyboard maker or a developer interested in adding support for your keyboard? We welcome contributions to the VIA project!
-
-1. The source code of the keyboard **has to be merged** in [QMK Firmware Repositories](https://github.com/qmk/qmk_firmware) Master branch.
-2. Your `keymaps/via` keymap **has to be merged** in [VIA's QMK Userspace Repository](https://github.com/the-via/qmk_userspace_via) Main branch.
-3. Create a definition in JSON format for your keyboard and submit it as a pull request to [VIA's Keyboards Repository](https://github.com/the-via/keyboards) Master branch.
-
-Please follow our [Specification documentation](https://www.caniusevia.com/docs/specification) carefully to ensure your pull request is smoothly reviewed and merged.
-
-## Local development setup
-
-Start by cloning [`the-via/keyboards`](github.com/the-via/keyboards) then install dependencies with `npm install` and finally `npm run build`. You should see
-the output folder `dist`. This should be copied or symlinked to our repo's `public/definitions` folder.
-
-```bash
-# Inside the-via/app
-public/definitions -> ../../keyboards/dist
-```
-
-### Useful commands
-
-#### `npm run dev`
-
-Runs the app in the development mode.
-Open [http://localhost:5173](http://localhost:5173) to view it in the browser.
-
-The page will reload if you make edits.
-You will also see any lint errors in the console.
-
-#### `npm run build`
-
-Builds a static copy of your site to the `build/` folder.
-Your app is ready to be deployed!
-
-#### `npm run test`
-
-Launches the application test runner.
-Run with the `--watch` flag (`npm test -- --watch`) to run in interactive watch mode.
+[![Build Check](https://github.com/em6race/via-cidoo-qk61/actions/workflows/build.yml/badge.svg)](https://github.com/em6race/via-cidoo-qk61/actions/workflows/build.yml)
 
 ---
 
-This project is tested with [BrowserStack](https://www.browserstack.com/).
+## Основні можливості
 
-## Looking for an offline app?
+- **Вбудований VIA V3 профіль (`0x36B0:0x3035`)**
+  - Офіційне визначення розкладки та меню підсвічування інтегровано безпосередньо в застосунок (`src/config/cidoo-qk61-v2.raw.json` та `src/config/cidoo-qk61-v2.ts`), тому клавіатура розпізнається одразу без ручного імпорту JSON у вкладці `Design`.
+  - Оригінальний JSON також доступний для завантаження в `public/firmware/CIDOO_QK61_V2.json` або напряму через кнопку у вкладці **Firmware**.
+- **Вкладка `Firmware` (`/firmware`)**
+  - Відображає параметри клавіатури (60% ANSI, 61 клавіша, матриця `6 × 16`), канали підсвічування (`Logo LED` — 7 ефектів, `RGB Matrix` — 46 ефектів) і live-статус підключення (`VIA protocol`, версія прошивки, версія кейкодування).
+  - Містить експорт і перегляд `CIDOO_QK61_V2.json`, швидке завантаження макета у вкладку `Design`, довідник усіх **21 фірмового кейкоду QK61 V2** (`MD_USB`, `MD_24G`, `MD_BLE1..3`, `QK_BAT`, `QK_WLO`, `SIX_N`, `U_EE_CLR`, `RGB_RTOG`, `LG_*`) та інструкцію входу в **DFU-режим**.
+- **Вкладка `Manual` (`/manual`)**
+  - Вбудований офлайн електронний мануал (UA / EN) із живим пошуком і фільтрацією:
+    - перемикання режимів (Bluetooth `FN + Q/W/E`, USB-C, 2.4GHz `FN + R`);
+    - усі `FN`-комбінації (`F1–F12`, стрілки, навігація, ``FN + Esc`` → `` ` ``, Win/Mac `FN + A` / `FN + S`);
+    - керування RGB-матрицею та Logo LED;
+    - індикатори батареї (`FN + Right Shift`) і скидання (`FN + Space` на 3 с).
+- **Покращений інтерфейс та українська локалізація**
+  - Регульована висота сцени клавіатури (`src/components/stage/stage-shell.tsx` і `stage-bar.tsx`), 2D/3D-режими рендеру, темна/світла теми та український переклад (`src/locales/uk.json`).
 
-@cebby2420 has kindly made a desktop app that does so.
+---
 
-You can find it at [https://github.com/cebby2420/via-desktop](https://github.com/cebby2420/via-desktop).
+## Підключення CIDOO QK61 V2 до VIA
 
-**NOTE: This project has no official affiliation with VIA, and we cannot provide support for it.**
+1. Переведіть перемикач живлення/режиму на задній панелі клавіатури в положення **USB (по центру)** або **2.4GHz (праворуч)** з підключеним приймачем.
+   > **Примітка:** через **Bluetooth** (`CIDOO QK61-1 / 2 / 3`) протокол WebHID VIA не передається.
+2. Відкрийте застосунок у Chromium-браузері (**Chrome**, **Edge** або іншому з підтримкою WebHID).
+3. Натисніть **Authorize device** (**Підключити клавіатуру**) та оберіть **CIDOO QK61**.
 
-## Facing Issues?
+---
 
-If you encounter any issues or bugs while using the [VIA web application](https://usevia.app), please report them by opening an issue in the [Issues section](https://github.com/the-via/app/issues). This will help us to track down and resolve problems, and improve the VIA experience for everyone.
+## Локальний запуск і збірка
 
-Before reporting, please make sure to check if an issue has already been reported. Thank you!
+Вимоги: **Node.js >= 18** (`npm`).
+
+```bash
+# Встановити залежності
+npm install --legacy-peer-deps
+
+# Запустити локальний dev-сервер (http://localhost:5173)
+npm run dev
+```
+
+Перевірка типів та продакшн-збірка:
+
+```bash
+npx tsc --noEmit
+npx vite build
+```
+
+Повна збірка з перегенерацією каталогу `public/definitions` (як у CI):
+
+```bash
+npm run build
+```
+
+---
+
+## Структура ключових файлів
+
+| Шлях | Призначення |
+| :--- | :--- |
+| `src/config/cidoo-qk61-v2.raw.json` | Оригінальний VIA V3 JSON-профіль CIDOO QK61 V2 |
+| `src/config/cidoo-qk61-v2.ts` | Конвертація у `VIADefinitionV3`, метадані, фірмові кейкоди та DFU-інструкції |
+| `public/firmware/CIDOO_QK61_V2.json` | Експортований JSON-профіль для завантаження |
+| `src/components/panes/firmware.tsx` | Вкладка **Firmware** (`/firmware`) |
+| `src/components/panes/manual.tsx` | Вкладка **Manual** (`/manual`) |
+| `src/utils/device-store.ts` | Автоматична реєстрація `CIDOO QK61 V2` у сховищі визначень |
+| `src/locales/uk.json` | Українська локалізація інтерфейсу |
+| `.github/workflows/build.yml` | GitHub Actions перевірка збірки |
+
+---
+
+## Ліцензія
+
+Проєкт базується на [the-via/app](https://github.com/the-via/app) і поширюється під ліцензією **GPL-3.0** ([LICENSE](LICENSE)).
