@@ -16,7 +16,6 @@ import {
   loadStoredCustomDefinitions,
 } from './definitionsSlice';
 import {loadKeymapFromDevice, getSelectedRawLayers, saveKeymapSuccess, saveRawKeymapToDevice, setNumberOfLayers} from './keymapSlice';
-import {updateLightingData} from './lightingSlice';
 import {getExpressions, loadMacros, loadMacrosSuccess, saveMacros} from './macrosSlice';
 import {getCustomCommands, getSelectedCustomMenuData, updateSelectedCustomMenuData, updateV3MenuData} from './menusSlice';
 import {
@@ -191,13 +190,9 @@ const selectConnectedDevice =
 
       const {protocol} = connectedDevice;
       try {
-        if (protocol < 11) {
-          // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
-          await dispatch(updateLightingData(connectedDevice));
-        } else if (protocol >= 11) {
+        if (protocol >= 11) {
           await dispatch(loadDefinitionName(connectedDevice));
           await dispatch(loadFirmwareVersion(connectedDevice));
-          // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
           await dispatch(updateV3MenuData(connectedDevice));
         }
       } catch (e) {
@@ -379,16 +374,14 @@ export const reloadConnectedDevices =
 
       dispatch(selectConnectedDevice(firstConnectedDevice));
     } else if (validDevicesArr.length === 0 && !keepOffline) {
-      dispatch(selectDevice(null));
       dispatch(setForceAuthorize(true));
+      await dispatch(activateOfflineStudio());
     }
   };
 
 export const loadSupportedIds = (): AppThunk => async (dispatch) => {
   await syncStore();
   dispatch(updateSupportedIds(getSupportedIdsFromStore()));
-  // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
   await dispatch(updateDefinitions(getDefinitionsFromStore()));
-  dispatch(loadStoredCustomDefinitions());
   dispatch(reloadConnectedDevices());
 };

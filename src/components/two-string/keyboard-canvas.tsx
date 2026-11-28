@@ -6,6 +6,7 @@ import {
 } from 'src/utils/keyboard-rendering';
 import styled from 'styled-components';
 import {
+  DisplayMode,
   KeyboardCanvasProps,
   KeyboardCanvasContentProps,
 } from 'src/types/keyboard-rendering';
@@ -73,7 +74,14 @@ const KeyboardCanvasContent: React.FC<
 
   return (
     <KeyboardGroup>
-      <Case width={width} height={height} />
+      <Case
+        width={width}
+        height={height}
+        showRgbPreview={
+          mode === DisplayMode.Configure ||
+          mode === DisplayMode.ConfigureColors
+        }
+      />
       <KeyGroup
         {...props}
         keys={keys}

@@ -5,21 +5,11 @@ import ChippyLoader from '../chippy-loader';
 import LoadingText from '../loading-text';
 import {CenterPane, ConfigureBasePane} from './pane';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
-import {
-  CustomFeaturesV2,
-  getLightingDefinition,
-  isVIADefinitionV2,
-  isVIADefinitionV3,
-  VIADefinitionV2,
-  VIADefinitionV3,
-} from '@the-via/reader';
+import {isVIADefinitionV3, VIADefinitionV2, VIADefinitionV3} from '@the-via/reader';
 import {Grid, Row, IconContainer, MenuCell} from './grid';
 import * as Keycode from './configure-panes/keycode';
-import * as Lighting from './configure-panes/lighting';
 import * as Macros from './configure-panes/macros';
 import * as SaveLoad from './configure-panes/save-load';
-import * as Layouts from './configure-panes/layouts';
-import * as RotaryEncoder from './configure-panes/custom/satisfaction75';
 import {makeCustomMenus} from './configure-panes/custom/menu-generator';
 import {AccentButton, AccentButtonLarge} from '../inputs/accent-button';
 import {useAppSelector, useAppDispatch} from 'src/store/hooks';
@@ -109,22 +99,9 @@ const SecondaryLink = styled(Link)`
 const Rows = [
   Keycode,
   Macros,
-  Layouts,
-  Lighting,
   SaveLoad,
-  RotaryEncoder,
   ...makeCustomMenus([]),
 ];
-
-function getCustomPanes(customFeatures: CustomFeaturesV2[]) {
-  if (
-    customFeatures.find((feature) => feature === CustomFeaturesV2.RotaryEncoder)
-  ) {
-    return [RotaryEncoder];
-  }
-
-  return [];
-}
 
 const getRowsForKeyboard = (): typeof Rows => {
   const showMacros = useAppSelector(getIsMacroFeatureSupported);
@@ -132,81 +109,36 @@ const getRowsForKeyboard = (): typeof Rows => {
   const selectedDefinition = useAppSelector(getSelectedDefinition);
   const numberOfLayers = useAppSelector(getNumberOfLayers);
 
-  if (!selectedDefinition) {
-    return [];
-  } else if (isVIADefinitionV2(selectedDefinition)) {
-    return getRowsForKeyboardV2(selectedDefinition, showMacros, numberOfLayers);
-  } else if (isVIADefinitionV3(selectedDefinition)) {
-    return [
-      ...filterInferredRows(selectedDefinition, showMacros, numberOfLayers, [
-        Keycode,
-        Layouts,
-        Macros,
-        SaveLoad,
-      ]),
-      ...v3Menus,
-    ];
-  } else {
+  if (!selectedDefinition || !isVIADefinitionV3(selectedDefinition)) {
     return [];
   }
+
+  return [
+    ...filterInferredRows(showMacros, numberOfLayers, [
+      Keycode,
+      Macros,
+      SaveLoad,
+    ]),
+    ...v3Menus,
+  ];
 };
 
 const filterInferredRows = (
-  selectedDefinition: VIADefinitionV3 | VIADefinitionV2,
   showMacros: boolean,
   numberOfLayers: number,
   rows: typeof Rows,
 ): typeof Rows => {
-  const {layouts} = selectedDefinition;
-  let removeList: typeof Rows = [];
-
-  if (
-    !(layouts.optionKeys && Object.entries(layouts.optionKeys).length !== 0)
-  ) {
-    removeList = [...removeList, Layouts];
-  }
+  const removeList: typeof Rows = [];
 
   if (numberOfLayers === 0) {
-    removeList = [...removeList, Keycode, SaveLoad];
+    removeList.push(Keycode, SaveLoad);
   }
 
   if (!showMacros) {
-    removeList = [...removeList, Macros];
+    removeList.push(Macros);
   }
 
-  let filteredRows = rows.filter(
-    (row) => !removeList.includes(row),
-  ) as typeof Rows;
-
-  return filteredRows;
-};
-
-const getRowsForKeyboardV2 = (
-  selectedDefinition: VIADefinitionV2,
-  showMacros: boolean,
-  numberOfLayers: number,
-): typeof Rows => {
-  let rows: typeof Rows = [Keycode, Layouts, Macros, SaveLoad];
-
-  if (isVIADefinitionV2(selectedDefinition)) {
-    const {lighting, customFeatures} = selectedDefinition;
-    const {supportedLightingValues} = getLightingDefinition(lighting);
-
-    if (supportedLightingValues.length !== 0) {
-      rows = [...rows, Lighting];
-    }
-
-    if (customFeatures) {
-      rows = [...rows, ...getCustomPanes(customFeatures)];
-    }
-  }
-
-  return filterInferredRows(
-    selectedDefinition,
-    showMacros,
-    numberOfLayers,
-    rows,
-  );
+  return rows.filter((row) => !removeList.includes(row)) as typeof Rows;
 };
 
 const Loader: React.FC<{
@@ -257,7 +189,7 @@ const Loader: React.FC<{
           </LoaderActions>
           <LoaderHint>
             {t(
-              'Connect your QMK/VIA keyboard via USB or 2.4G and authorize it, or open Manual and Firmware',
+              'Connect your CIDOO QK61 V2 via USB or 2.4G, or open Offline Studio, Manual, and Firmware',
             )}
           </LoaderHint>
           <LoaderActions>

@@ -1,17 +1,9 @@
 import React, {createRef, useEffect} from 'react';
 import styled from 'styled-components';
-import {getByteForCode} from '../utils/key';
 import {startMonitoring, usbDetect} from '../utils/usb-hid';
-import {
-  getLightingDefinition,
-  isVIADefinitionV2,
-  isVIADefinitionV3,
-  LightingValue,
-} from '@the-via/reader';
 import {
   dismissInvalidProtocolDevice,
   dismissUnresolvedDefinitionDevice,
-  getConnectedDevices,
   getInvalidProtocolDeviceWarning,
   getSelectedKeyboardAPI,
   getUnresolvedDefinitionDeviceWarning,
@@ -20,21 +12,10 @@ import {
   loadSupportedIds,
   reloadConnectedDevices,
 } from 'src/store/devicesThunks';
-import {getDisableFastRemap} from '../store/settingsSlice';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
-import {
-  getSelectedKey,
-  getSelectedLayerIndex,
-  updateSelectedKey as updateSelectedKeyAction,
-} from 'src/store/keymapSlice';
-import {
-  getBasicKeyToByte,
-  getSelectedDefinition,
-  getSelectedKeyDefinitions,
-} from 'src/store/definitionsSlice';
+import {updateSelectedKey as updateSelectedKeyAction} from 'src/store/keymapSlice';
 import {syncCustomMenuValuesFromRequest} from 'src/store/menusSlice';
 import {OVERRIDE_HID_CHECK} from 'src/utils/override';
-import {KeyboardValue} from 'src/utils/keyboard-api';
 import {useTranslation} from 'react-i18next';
 import {MessageDialog} from './inputs/message-dialog';
 import {formatNumberAsHex} from 'src/utils/format';
@@ -97,19 +78,12 @@ export const Home: React.FC<HomeProps> = (props) => {
   const {hasHIDSupport} = props;
 
   const dispatch = useAppDispatch();
-  const selectedKey = useAppSelector(getSelectedKey);
-  const selectedDefinition = useAppSelector(getSelectedDefinition);
-  const connectedDevices = useAppSelector(getConnectedDevices);
   const invalidProtocolDevice = useAppSelector(
     getInvalidProtocolDeviceWarning,
   );
   const unresolvedDefinitionDevice = useAppSelector(
     getUnresolvedDefinitionDeviceWarning,
   );
-  const selectedLayerIndex = useAppSelector(getSelectedLayerIndex);
-  const selectedKeyDefinitions = useAppSelector(getSelectedKeyDefinitions);
-  const disableFastRemap = useAppSelector(getDisableFastRemap);
-  const {basicKeyToByte} = useAppSelector(getBasicKeyToByte);
   const api = useAppSelector(getSelectedKeyboardAPI);
 
   const updateDevicesRepeat: () => void = timeoutRepeater(
@@ -119,37 +93,6 @@ export const Home: React.FC<HomeProps> = (props) => {
     500,
     1,
   );
-
-  const toggleLights = async () => {
-    if (!api || !selectedDefinition) {
-      return;
-    }
-
-    const delay = 200;
-
-    if (
-      isVIADefinitionV2(selectedDefinition) &&
-      getLightingDefinition(
-        selectedDefinition.lighting,
-      ).supportedLightingValues.includes(LightingValue.BACKLIGHT_EFFECT)
-    ) {
-      const val = await api.getRGBMode();
-      const newVal = val !== 0 ? 0 : 1;
-      for (let i = 0; i < 3; i++) {
-        api.timeout(i === 0 ? 0 : delay);
-        api.setRGBMode(newVal);
-        api.timeout(delay);
-        await api.setRGBMode(val);
-      }
-    }
-
-    if (isVIADefinitionV3(selectedDefinition)) {
-      for (let i = 0; i < 6; i++) {
-        api.timeout(i === 0 ? 0 : delay);
-        await api.setKeyboardValue(KeyboardValue.DEVICE_INDICATION, i);
-      }
-    }
-  };
 
   const homeElem = createRef<HTMLDivElement>();
 

@@ -177,7 +177,7 @@ const KeyboardSelectors: React.FC<{
 
         {!isElectron && (
           <KeyboardButton onClick={requestAndChangeDevice}>
-            <span>{t('Authorize New')}</span>
+            <span>{t('Connect USB (QK61 V2)')}</span>
             <FontAwesomeIcon size="sm" icon={faPlus} />
           </KeyboardButton>
         )}

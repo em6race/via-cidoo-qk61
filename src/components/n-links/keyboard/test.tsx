@@ -19,12 +19,12 @@ import {
 } from 'src/store/settingsSlice';
 import {DisplayMode, NDimension} from 'src/types/keyboard-rendering';
 import {TestKeyState} from 'src/types/types';
-import {matrixKeycodes} from 'src/utils/key-event';
+import {QK61_TEST_KEYCODES} from 'src/utils/offline-studio';
 import {getKeyboardRowPartitions} from 'src/utils/keyboard-rendering';
 import {useGlobalKeys} from 'src/utils/use-global-keys';
 import {useMatrixTest} from 'src/utils/use-matrix-test';
 import {useLocation} from 'wouter';
-import fullKeyboardDefinition from '../../../utils/test-keyboard-definition.json';
+import {CIDOO_QK61_V2_VIA_DEFINITION} from 'src/config/cidoo-qk61-v2';
 import {TestContext} from '../../panes/test';
 import {getKeyboardCanvas} from './configure';
 const EMPTY_ARR = [] as any[];
@@ -93,10 +93,10 @@ export const Test = (props: {dimensions?: DOMRect; nDimension: NDimension}) => {
 
   const testDefinition = isTestMatrixEnabled
     ? selectedDefinition
-    : fullKeyboardDefinition;
+    : CIDOO_QK61_V2_VIA_DEFINITION;
   const testKeys = isTestMatrixEnabled
     ? keyDefinitions
-    : fullKeyboardDefinition.layouts.keys;
+    : CIDOO_QK61_V2_VIA_DEFINITION.layouts.keys;
 
   if (!testDefinition || typeof testDefinition === 'string') {
     return null;
@@ -110,29 +110,41 @@ export const Test = (props: {dimensions?: DOMRect; nDimension: NDimension}) => {
     () => getKeyboardRowPartitions(testKeys as VIAKey[]),
     [testKeys],
   );
-  const testPressedKeys2 = isTestMatrixEnabled
-    ? (matrixPressedKeys as TestKeyState[])
-    : (globalPressedKeys as TestKeyState[]);
-  const partitionedPressedKeys: TestKeyState[][] = partitionedKeys.map(
-    (rowArray) => {
-      return rowArray.map(
-        ({row, col}: {row: number; col: number}) =>
-          testPressedKeys2[
-            (row * testDefinition.matrix.cols +
-              col) as keyof typeof testPressedKeys2
-          ],
-      ) as TestKeyState[];
-    },
-  );
+  const partitionedPressedKeys: TestKeyState[][] = useMemo(() => {
+    if (isTestMatrixEnabled) {
+      return partitionedKeys.map((rowArray) =>
+        rowArray.map(
+          ({row, col}: {row: number; col: number}) =>
+            (matrixPressedKeys as TestKeyState[])[
+              row * testDefinition.matrix.cols + col
+            ],
+        ),
+      );
+    }
+    let cursor = 0;
+    return partitionedKeys.map((rowArray) =>
+      rowArray.map(() => {
+        const val = (globalPressedKeys as TestKeyState[])[cursor];
+        cursor += 1;
+        return val;
+      }),
+    );
+  }, [
+    isTestMatrixEnabled,
+    partitionedKeys,
+    matrixPressedKeys,
+    globalPressedKeys,
+    testDefinition.matrix.cols,
+  ]);
 
   return (
     <>
       <TestKeyboard
-        definition={testDefinition as VIADefinitionV2}
+        definition={testDefinition as VIADefinitionV2 | VIADefinitionV3}
         keys={testKeys as VIAKey[]}
         pressedKeys={testPressedKeys}
         matrixKeycodes={
-          isTestMatrixEnabled ? selectedMatrixKeycodes : matrixKeycodes
+          isTestMatrixEnabled ? selectedMatrixKeycodes : QK61_TEST_KEYCODES
         }
         containerDimensions={props.dimensions}
         nDimension={props.nDimension}

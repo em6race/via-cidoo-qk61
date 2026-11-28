@@ -272,11 +272,6 @@ html[data-theme-family='nord'] a {
   src: url(/fonts/GothamRoundedBook_21018.ttf) format('opentype');
 }
 
-@font-face {
-  font-family: Symbola;
-  src: url(/fonts/Symbola.ttf) format('opentype');
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

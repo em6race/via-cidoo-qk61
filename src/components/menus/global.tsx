@@ -5,8 +5,6 @@ import PANES from '../../utils/pane-config';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {
   getRenderMode,
-  getShowConsoleTab,
-  getShowDesignTab,
   getThemeMode,
   toggleThemeMode,
   updateRenderMode,
@@ -14,14 +12,10 @@ import {
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {faCube, faMoon, faSquare, faSun} from '@fortawesome/free-solid-svg-icons';
 import {ErrorLink, ErrorsPaneConfig} from '../panes/errors';
-import {ExternalLinks} from './external-links';
 import {useTranslation} from 'react-i18next';
 import {LanguageSelect} from './language-select';
 import {VIALogo} from '../icons/via';
 import {webGLIsAvailable} from 'src/utils/test-webgl';
-
-const {DEBUG_PROD, MODE, DEV} = import.meta.env;
-const showDebugPane = MODE === 'development' || DEBUG_PROD === 'true' || DEV;
 
 const GlobalContainer = styled.header`
   width: 100%;
@@ -189,8 +183,6 @@ const UtilityButton = styled.button`
 export const UnconnectedGlobalMenu = () => {
   const {t} = useTranslation();
   const dispatch = useAppDispatch();
-  const showDesignTab = useAppSelector(getShowDesignTab);
-  const showConsoleTab = useAppSelector(getShowConsoleTab);
   const themeMode = useAppSelector(getThemeMode);
   const renderMode = useAppSelector(getRenderMode);
 
@@ -198,25 +190,20 @@ export const UnconnectedGlobalMenu = () => {
 
   const Panes = useMemo(() => {
     return PANES.filter((pane) => pane.key !== ErrorsPaneConfig.key).map(
-      (pane) => {
-        if (pane.key === 'design' && !showDesignTab) return null;
-        if (pane.key === 'console' && !showConsoleTab) return null;
-        if (pane.key === 'debug' && !showDebugPane) return null;
-        return (
-          <Link key={pane.key} to={pane.path} style={{opacity: 1}}>
-            <NavTab
-              $selected={pane.path === location}
-              title={t(pane.title)}
-              aria-label={t(pane.title)}
-            >
-              <FontAwesomeIcon size="sm" icon={pane.icon} />
-              <span>{t(pane.title)}</span>
-            </NavTab>
-          </Link>
-        );
-      },
+      (pane) => (
+        <Link key={pane.key} to={pane.path} style={{opacity: 1}}>
+          <NavTab
+            $selected={pane.path === location}
+            title={t(pane.title)}
+            aria-label={t(pane.title)}
+          >
+            <FontAwesomeIcon size="sm" icon={pane.icon} />
+            <span>{t(pane.title)}</span>
+          </NavTab>
+        </Link>
+      ),
     );
-  }, [location, showConsoleTab, showDesignTab, t]);
+  }, [location, t]);
 
   return (
     <GlobalContainer>
@@ -269,7 +256,6 @@ export const UnconnectedGlobalMenu = () => {
           />
         </UtilityButton>
         <LanguageSelect />
-        <ExternalLinks />
       </RightGroup>
     </GlobalContainer>
   );

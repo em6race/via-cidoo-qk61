@@ -1,5 +1,6 @@
 import React, {FC, useContext} from 'react';
-import fullKeyboardDefinition from '../../utils/test-keyboard-definition.json';
+import {CIDOO_QK61_V2_VIA_DEFINITION} from 'src/config/cidoo-qk61-v2';
+import {isOfflineDevicePath} from 'src/utils/offline-studio';
 import {Pane} from './pane';
 import styled from 'styled-components';
 import {PROTOCOL_GAMMA} from '../../utils/keyboard-api';
@@ -68,13 +69,16 @@ export const Test: FC = () => {
   const {progress} = useProgress();
 
   const hasTestMatrixDevice =
-    selectedDevice && selectedDefinition && keyDefinitions;
+    selectedDevice &&
+    !isOfflineDevicePath(selectedDevice.path) &&
+    selectedDefinition &&
+    keyDefinitions;
   const canUseMatrixState =
     hasTestMatrixDevice && PROTOCOL_GAMMA <= selectedDevice.protocol;
 
   const testDefinition = isTestMatrixEnabled
     ? selectedDefinition
-    : fullKeyboardDefinition;
+    : CIDOO_QK61_V2_VIA_DEFINITION;
 
   if (!testDefinition || typeof testDefinition === 'string') {
     return null;

@@ -1,10 +1,6 @@
-import {DefinitionVersionMap} from '@the-via/reader';
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {shallowEqual} from 'react-redux';
-import {
-  getCustomDefinitions,
-  getSelectedDefinition,
-} from 'src/store/definitionsSlice';
+import {getSelectedDefinition} from 'src/store/definitionsSlice';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {
   clearSelectedKey,
@@ -12,16 +8,12 @@ import {
   getLoadProgress,
   updateSelectedKey,
 } from 'src/store/keymapSlice';
-import {
-  getDesignDefinitionVersion,
-  getStageHeight,
-} from 'src/store/settingsSlice';
+import {getStageHeight} from 'src/store/settingsSlice';
 import {OVERRIDE_HID_CHECK} from 'src/utils/override';
 import {useSize} from 'src/utils/use-size';
 import styled from 'styled-components';
 import {useLocation} from 'wouter';
 import {ConfigureKeyboard} from '../n-links/keyboard/configure';
-import {Design} from '../n-links/keyboard/design';
 import {Test} from '../n-links/keyboard/test';
 import {
   DEFAULT_STAGE_HEIGHT,
@@ -63,35 +55,17 @@ export const CanvasRouter = () => {
   const loadProgress = useAppSelector(getLoadProgress);
   const dispatch = useAppDispatch();
   const containerDimensions = useSize(containerEl);
-  const localDefinitions = Object.values(useAppSelector(getCustomDefinitions));
   const selectedDefinition = useAppSelector(getSelectedDefinition);
-  const definitionVersion = useAppSelector(getDesignDefinitionVersion);
   const stageHeight = useAppSelector(getStageHeight);
   const showLoader =
     path === '/' && (!selectedDefinition || loadProgress !== 1);
-  const versionDefinitions: DefinitionVersionMap[] = useMemo(
-    () =>
-      localDefinitions.filter(
-        (definitionMap) => definitionMap[definitionVersion],
-      ),
-    [localDefinitions, definitionVersion],
-  );
-  const hideDesignScene = '/design' === path && !versionDefinitions.length;
   const terrainOnClick = useCallback(() => {
     dispatch(updateSelectedKey(null));
   }, [dispatch]);
   const showAuthorizeButton = 'hid' in navigator || OVERRIDE_HID_CHECK;
   const hideCanvasScene =
     !showAuthorizeButton ||
-    [
-      '/settings',
-      '/errors',
-      '/console',
-      '/debug',
-      '/firmware',
-      '/manual',
-    ].includes(path) ||
-    hideDesignScene ||
+    ['/settings', '/errors', '/firmware', '/manual'].includes(path) ||
     showLoader;
   const configureKeyboardIsSelectable = useAppSelector(
     getConfigureKeyboardIsSelectable,
@@ -134,16 +108,8 @@ const getRouteX = (route: string) => {
   const configurePosition = 0;
   const spaceMultiplier = 100;
   const testPosition = -spaceMultiplier * 1;
-  const designPosition = -spaceMultiplier * 2;
-  const debugPosition = -spaceMultiplier * 3;
-  const otherPosition = -spaceMultiplier * 3;
+  const otherPosition = -spaceMultiplier * 2;
   switch (route) {
-    case '/debug': {
-      return debugPosition;
-    }
-    case '/design': {
-      return designPosition;
-    }
     case '/test': {
       return testPosition;
     }
@@ -234,10 +200,6 @@ const Keyboards = React.memo((props: any) => {
       <KeyboardRouteGroup $position={1}>
         <Test dimensions={dimensions} nDimension={'2D'} />
       </KeyboardRouteGroup>
-      <KeyboardRouteGroup $position={2}>
-        <Design dimensions={dimensions} nDimension={'2D'} />
-      </KeyboardRouteGroup>
-      <KeyboardRouteGroup $position={3}></KeyboardRouteGroup>
     </>
   );
 }, shallowEqual);

@@ -1,14 +1,11 @@
 {
   "license": "GPL-3.0",
   "scripts": {
-    "dev": "node scripts/build-definitions.js && vite --force",
-    "build": "node --import tsx node_modules/via-keyboards/scripts/build-all.ts public/definitions && tsc && vite build",
+    "dev": "vite --force",
+    "build": "tsc && vite build",
     "format": "prettier --write \"src/**/*.{js,jsx,ts,tsx}\"",
     "lint": "prettier --check \"src/**/*.{js,jsx,ts,tsx}\"",
-    "refresh-kbs": "bun update --force via-keyboards",
-    "build:azure": "bun run refresh-kbs && bun run build",
     "preview": "vite preview",
-    "build:kbs": "node --import tsx node_modules/via-keyboards/scripts/build-all.ts public/definitions",
     "find-deadcode": "ts-prune"
   },
   "engines": {
@@ -18,13 +15,10 @@
     "typescript": "^5.6.2"
   },
   "dependencies": {
-    "@fortawesome/fontawesome-free": "^6.3.0",
     "@fortawesome/fontawesome-svg-core": "^6.3.0",
     "@fortawesome/free-brands-svg-icons": "^6.3.0",
     "@fortawesome/free-solid-svg-icons": "^6.3.0",
     "@fortawesome/react-fontawesome": "^0.2.0",
-    "@microsoft/applicationinsights-web": "^2.8.10",
-    "@react-hook/resize-observer": "^1.2.6",
     "@react-spring/three": "^9.7.5",
     "@react-three/drei": "^9.114.2",
     "@react-three/fiber": "^8.17.9",
@@ -47,11 +41,8 @@
     "react-redux": "^9.1.2",
     "react-select": "^5.8.1",
     "react-textarea-autosize": "^8.4.0",
-    "redux-logger": "^3.0.6",
     "styled-components": "^6.0.0-beta.5",
     "three": "^0.169.0",
-    "use-resize-observer": "^9.1.0",
-    "via-keyboards": "github:the-via/keyboards",
     "wouter": "^2.10.0"
   },
   "devDependencies": {
@@ -65,9 +56,7 @@
     "@types/webscopeio__react-textarea-autocomplete": "^4.7.2",
     "@types/wicg-file-system-access": "^2020.9.5",
     "@vitejs/plugin-react": "^3.1.0",
-    "concurrently": "^7.6.0",
     "husky": "^8.0.3",
-    "tsx": "^4.21.0",
     "typescript": "^5.6.2",
     "vite": "^4.1.4",
     "vite-plugin-html": "^3.2.0"

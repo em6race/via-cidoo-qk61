@@ -1,37 +1,55 @@
 import {useEffect, useState} from 'react';
 import {TestKeyState} from 'src/types/types';
-import {getIndexByEvent} from './key-event';
+import {getByteForCode} from './key';
+import {mapEvtToKeycode} from './key-event';
+import v12BasicKeyToByte from './key-to-byte/v12';
+import {QK61_TEST_KEYCODES} from './offline-studio';
 
-type TestKeys = {[code: number]: TestKeyState};
+type TestKeys = {[index: number]: TestKeyState};
+
+function getQk61IndexByEvent(evt: KeyboardEvent): number {
+  const code = mapEvtToKeycode(evt);
+  if (!code) return -1;
+  try {
+    const byte = getByteForCode(code, v12BasicKeyToByte);
+    return QK61_TEST_KEYCODES.indexOf(byte);
+  } catch {
+    return -1;
+  }
+}
+
 export const useGlobalKeys = (enableGlobalKeys: boolean) => {
   const startMatrixTest = !enableGlobalKeys;
   const selectedKeysState = useState<TestKeys>({});
   const [selectedKeys, setSelectedKeys] = selectedKeysState;
-  // If pressed key is our target key then set to true
+
   function downHandler(evt: KeyboardEvent) {
     evt.preventDefault();
+    const idx = getQk61IndexByEvent(evt);
     if (
       !startMatrixTest &&
       !evt.repeat &&
-      selectedKeys[getIndexByEvent(evt) ?? -1] !== TestKeyState.KeyDown
+      idx !== -1 &&
+      selectedKeys[idx] !== TestKeyState.KeyDown
     ) {
-      setSelectedKeys((selectedKeys) => ({
-        ...selectedKeys,
-        [getIndexByEvent(evt)]: TestKeyState.KeyDown,
+      setSelectedKeys((prev) => ({
+        ...prev,
+        [idx]: TestKeyState.KeyDown,
       }));
     }
   }
 
-  // If released key is our target key then set to false
   const upHandler = (evt: KeyboardEvent) => {
     evt.preventDefault();
+    const idx = getQk61IndexByEvent(evt);
     if (
       !startMatrixTest &&
-      selectedKeys[getIndexByEvent(evt)] !== TestKeyState.KeyUp
+      idx !== -1 &&
+      selectedKeys[idx] !== TestKeyState.KeyUp
     ) {
-      setSelectedKeys((selectedKeys) => ({
-        ...selectedKeys,
-        [getIndexByEvent(evt)]: TestKeyState.KeyUp,
+      setSelectedKeys((prev) => ({
+        ...prev,
+        [idx]: TestKeyState.KeyUp,
       }));
     }
   };
@@ -41,11 +59,11 @@ export const useGlobalKeys = (enableGlobalKeys: boolean) => {
       window.addEventListener('keydown', downHandler);
       window.addEventListener('keyup', upHandler);
     }
-    // Remove event listeners on cleanup
     return () => {
       window.removeEventListener('keydown', downHandler);
       window.removeEventListener('keyup', upHandler);
     };
-  }, [enableGlobalKeys]); // Empty array ensures that effect is only run on mount and unmount
+  }, [enableGlobalKeys]);
+
   return selectedKeysState;
 };

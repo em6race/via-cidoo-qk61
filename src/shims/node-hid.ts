@@ -4,6 +4,11 @@ import type {
   WebVIADevice,
 } from '../types/types';
 
+import {
+  CIDOO_QK61_V2_PRODUCT_ID,
+  CIDOO_QK61_V2_VENDOR_ID,
+} from 'src/config/cidoo-qk61-v2';
+
 var lastWriteTimestamp = Date.now();
 // This is a bit cray
 const globalBuffer: {
@@ -17,11 +22,14 @@ const inputReportHandlers: {
   [path: string]: InputReportHandler[];
 } = {};
 const filterHIDDevices = (devices: HIDDevice[]) =>
-  devices.filter((device) =>
-    device.collections?.some(
-      (collection) =>
-        collection.usage === 0x61 && collection.usagePage === 0xff60,
-    ),
+  devices.filter(
+    (device) =>
+      device.vendorId === CIDOO_QK61_V2_VENDOR_ID &&
+      device.productId === CIDOO_QK61_V2_PRODUCT_ID &&
+      device.collections?.some(
+        (collection) =>
+          collection.usage === 0x61 && collection.usagePage === 0xff60,
+      ),
   );
 
 export const QMK_CONSOLE_FILTER = {
@@ -73,10 +81,11 @@ const ExtendedHID = {
     const requestedDevice = await navigator.hid.requestDevice({
       filters: [
         {
+          vendorId: CIDOO_QK61_V2_VENDOR_ID,
+          productId: CIDOO_QK61_V2_PRODUCT_ID,
           usagePage: 0xff60,
           usage: 0x61,
         },
-        QMK_CONSOLE_FILTER,
       ],
     });
     const viaDevices = filterHIDDevices(requestedDevice);

@@ -1,6 +1,5 @@
 import type {Device, Keymap} from '../types/types';
 import type {LightingValue, MatrixInfo} from '@the-via/reader';
-import {logCommand} from './command-logger';
 import {initAndConnectDevice} from './usb-hid';
 import {store} from 'src/store/index';
 import {
@@ -773,7 +772,6 @@ export class KeyboardAPI {
 
     const buffer = Array.from(await this.getByteBuffer());
     const bufferCommandBytes = buffer.slice(0, commandBytes.length - 1);
-    logCommand(this.kbAddr, commandBytes, buffer);
     if (!eqArr(commandBytes.slice(1), bufferCommandBytes)) {
       if (reportErrors) {
         console.error(

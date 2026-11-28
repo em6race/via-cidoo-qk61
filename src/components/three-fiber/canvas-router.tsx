@@ -9,22 +9,17 @@ import {
   useProgress,
 } from '@react-three/drei';
 import {Canvas} from '@react-three/fiber';
-import {DefinitionVersionMap} from '@the-via/reader';
 import cubeySrc from 'assets/models/cubey.glb';
 import glbSrc from 'assets/models/keyboard_components.glb';
 import React, {
   Suspense,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react';
 import {shallowEqual} from 'react-redux';
-import {
-  getCustomDefinitions,
-  getSelectedDefinition,
-} from 'src/store/definitionsSlice';
+import {getSelectedDefinition} from 'src/store/definitionsSlice';
 import {
   activateOfflineStudio,
   reloadConnectedDevices,
@@ -36,7 +31,6 @@ import {
   updateSelectedKey,
 } from 'src/store/keymapSlice';
 import {
-  getDesignDefinitionVersion,
   getSelectedTheme,
   getStageHeight,
   getThemeMode,
@@ -45,9 +39,8 @@ import {OVERRIDE_HID_CHECK} from 'src/utils/override';
 import {useSize} from 'src/utils/use-size';
 import {Object3D, SpotLight as ThreeSpotLight} from 'three';
 import {useLocation} from 'wouter';
-import {AccentButtonLarge} from '../inputs/accent-button';
+import {AccentButton, AccentButtonLarge} from '../inputs/accent-button';
 import {ConfigureKeyboard} from '../n-links/keyboard/configure';
-import {Design} from '../n-links/keyboard/design';
 import {Test} from '../n-links/keyboard/test';
 import {Camera} from './camera';
 import {LoaderCubey} from './loader-cubey';
@@ -104,9 +97,7 @@ export const NonSuspenseCanvasRouter = () => {
   const loadProgress = useAppSelector(getLoadProgress);
   const {progress} = useProgress();
   const dispatch = useAppDispatch();
-  const localDefinitions = Object.values(useAppSelector(getCustomDefinitions));
   const selectedDefinition = useAppSelector(getSelectedDefinition);
-  const definitionVersion = useAppSelector(getDesignDefinitionVersion);
   const stageHeight = useAppSelector(getStageHeight);
   const theme = useAppSelector(getSelectedTheme);
   const themeMode = useAppSelector(getThemeMode);
@@ -114,14 +105,6 @@ export const NonSuspenseCanvasRouter = () => {
   const showLoader =
     path === '/' && (!selectedDefinition || loadProgress !== 1);
   useGLTF(glbSrc, true, true);
-  const versionDefinitions: DefinitionVersionMap[] = useMemo(
-    () =>
-      localDefinitions.filter(
-        (definitionMap) => definitionMap[definitionVersion],
-      ),
-    [localDefinitions, definitionVersion],
-  );
-  const hideDesignScene = '/design' === path && !versionDefinitions.length;
   const hideConfigureScene =
     '/' === path &&
     (!selectedDefinition || (loadProgress + progress / 100) / 2 !== 1);
@@ -131,15 +114,7 @@ export const NonSuspenseCanvasRouter = () => {
   const showAuthorizeButton = 'hid' in navigator || OVERRIDE_HID_CHECK;
   const isHiddenRoute =
     !showAuthorizeButton ||
-    [
-      '/settings',
-      '/errors',
-      '/console',
-      '/debug',
-      '/firmware',
-      '/manual',
-    ].includes(path) ||
-    hideDesignScene;
+    ['/settings', '/errors', '/firmware', '/manual'].includes(path);
   const hideCanvasScene = isHiddenRoute || hideConfigureScene;
   const configureKeyboardIsSelectable = useAppSelector(
     getConfigureKeyboardIsSelectable,
@@ -213,18 +188,21 @@ export const NonSuspenseCanvasRouter = () => {
                     onClick={() => dispatch(reloadConnectedDevices())}
                     style={{width: 'max-content'}}
                   >
-                    Authorize device
-                    <FontAwesomeIcon
-                      style={{marginLeft: '10px'}}
-                      icon={faUnlock}
-                    />
+                    <span>Authorize device</span>
+                    <FontAwesomeIcon size="sm" icon={faUnlock} />
                   </AccentButtonLarge>
-                  <AccentButtonLarge
+                  <AccentButton
                     onClick={() => dispatch(activateOfflineStudio())}
-                    style={{width: 'max-content'}}
+                    style={{
+                      width: 'max-content',
+                      height: 44,
+                      padding: '0 20px',
+                      borderRadius: 10,
+                      fontSize: 14,
+                    }}
                   >
                     Offline Studio (QK61 V2)
-                  </AccentButtonLarge>
+                  </AccentButton>
                 </div>
               ) : (
                 <div
@@ -295,16 +273,8 @@ const getRouteX = (route: string) => {
   const configurePosition = 0;
   const spaceMultiplier = 20;
   const testPosition = -spaceMultiplier * 1;
-  const designPosition = -spaceMultiplier * 2;
-  const debugPosition = -spaceMultiplier * 3;
-  const otherPosition = -spaceMultiplier * 3;
+  const otherPosition = -spaceMultiplier * 2;
   switch (route) {
-    case '/debug': {
-      return debugPosition;
-    }
-    case '/design': {
-      return designPosition;
-    }
     case '/test': {
       return testPosition;
     }
@@ -340,8 +310,6 @@ const KeyboardGroup = React.memo((props: any) => {
 const Keyboards = React.memo((props: any) => {
   const {loadProgress, dimensions, configureKeyboardIsSelectable} = props;
   const testPosition = -getRouteX('/test');
-  const designPosition = -getRouteX('/design');
-  const debugPosition = -getRouteX('/debug');
 
   return (
     <>
@@ -355,10 +323,6 @@ const Keyboards = React.memo((props: any) => {
       <group position-x={testPosition}>
         <Test dimensions={dimensions} nDimension={'3D'} />
       </group>
-      <group position-x={designPosition}>
-        <Design dimensions={dimensions} nDimension={'3D'} />
-      </group>
-      <group position-x={debugPosition}></group>
     </>
   );
 }, shallowEqual);

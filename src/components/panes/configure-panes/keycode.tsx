@@ -3,7 +3,10 @@ import styled from 'styled-components';
 import {Button} from '../../inputs/button';
 import {KeycodeModal} from '../../inputs/custom-keycode-modal';
 import {title, component} from '../../icons/keyboard';
-import * as EncoderPane from './encoder';
+import {
+  CustomKeyBuilder,
+  eventToQmkByte,
+} from './custom-key-builder';
 import {
   keycodeInMaster,
   getByteForCode,
@@ -15,13 +18,7 @@ import {
   getQMKLightingKeycodes,
 } from '../../../utils/key';
 import {ErrorMessage} from '../../styled';
-import {
-  KeycodeType,
-  getLightingDefinition,
-  isVIADefinitionV3,
-  isVIADefinitionV2,
-  VIADefinitionV3,
-} from '@the-via/reader';
+import {isVIADefinitionV3, VIADefinitionV3} from '@the-via/reader';
 import {OverflowCell, SubmenuOverflowCell, SubmenuRow} from '../grid';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {
@@ -42,6 +39,7 @@ import {
   enableGlobalHotKeys,
   getDisableFastRemap,
   getHostKeyboardLayout,
+  getMacroMetaMap,
 } from 'src/store/settingsSlice';
 import {keymapExtras} from 'src/utils/keymap-extras';
 import {getNextKey} from 'src/utils/keyboard-rendering';
@@ -194,6 +192,36 @@ const KeycodeDesc = styled.div`
   font-size: 12px;
 `;
 
+const ToolbarActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+`;
+
+const QuickActionBtn = styled.button<{$active?: boolean}>`
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid
+    ${(p) => (p.$active ? 'var(--color_accent)' : 'var(--border_color_icon)')};
+  background: ${(p) => (p.$active ? 'var(--color_accent)' : 'var(--bg_control)')};
+  color: ${(p) =>
+    p.$active ? 'var(--color_inside-accent)' : 'var(--color_label-highlighted)'};
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out);
+
+  &:hover:not(:disabled) {
+    border-color: var(--color_accent);
+  }
+  &:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+`;
+
 const EmptySearch = styled.div`
   padding: 24px 8px;
   font-size: 14px;
@@ -203,15 +231,19 @@ const EmptySearch = styled.div`
 const generateKeycodeCategories = (
   basicKeyToByte: Record<string, number>,
   numMacros: number = 16,
-) => getKeycodes(numMacros).concat(getOtherMenu(basicKeyToByte));
-
-const maybeFilter = <M extends Function>(maybe: boolean, filter: M) =>
-  maybe ? () => true : filter;
+) =>
+  getKeycodes(numMacros)
+    .concat(getOtherMenu(basicKeyToByte))
+    .concat([
+      {
+        id: 'combo_builder',
+        label: 'Combos & Tap-Hold',
+        keycodes: [],
+      },
+    ]);
 
 export const Pane: FC = () => {
-  const selectedKey = useAppSelector(getSelectedKey);
   const dispatch = useAppDispatch();
-  const keys = useAppSelector(getSelectedKeyDefinitions);
   useEffect(
     () => () => {
       dispatch(updateSelectedKey(null));
@@ -219,9 +251,6 @@ export const Pane: FC = () => {
     [],
   );
 
-  if (selectedKey !== null && keys[selectedKey].ei !== undefined) {
-    return <EncoderPane.Pane />;
-  }
   return <KeycodePane />;
 };
 
@@ -237,6 +266,7 @@ export const KeycodePane: FC = () => {
   const selectedKeyDefinitions = useAppSelector(getSelectedKeyDefinitions);
   const {basicKeyToByte} = useAppSelector(getBasicKeyToByte);
   const macroCount = useAppSelector(getMacroCount);
+  const macroMetaMap = useAppSelector(getMacroMetaMap);
   const hostKeyboardLayout = useAppSelector(getHostKeyboardLayout);
   const keycodeLUT = keymapExtras[hostKeyboardLayout]?.keycodeLUT;
 
@@ -262,6 +292,8 @@ export const KeycodePane: FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [mouseOverDesc, setMouseOverDesc] = useState<string | null>(null);
   const [showKeyTextInputModal, setShowKeyTextInputModal] = useState(false);
+  const [copiedByte, setCopiedByte] = useState<number | null>(null);
+  const [isQuickCapturing, setIsQuickCapturing] = useState(false);
 
   const getEnabledMenusV3 = (definition: VIADefinitionV3): IKeycodeMenu[] => {
     const keycodes = ['default' as const, ...(definition.keycodes || [])];
@@ -271,36 +303,62 @@ export const KeycodePane: FC = () => {
     if ((definition.customKeycodes || []).length !== 0) {
       allowedKeycodes.push('custom');
     }
+    allowedKeycodes.push('combo_builder');
     return KeycodeCategories.filter((category) =>
       allowedKeycodes.includes(category.id),
     );
   };
 
   const enabledMenus = useMemo((): IKeycodeMenu[] => {
-    if (!selectedDefinition) {
+    if (!selectedDefinition || !isVIADefinitionV3(selectedDefinition)) {
       return [];
     }
-    if (isVIADefinitionV3(selectedDefinition)) {
-      return getEnabledMenusV3(selectedDefinition);
-    }
-    const {lighting, customKeycodes} = selectedDefinition;
-    const {keycodes} = getLightingDefinition(lighting);
-    return KeycodeCategories.filter(
-      maybeFilter(
-        keycodes === KeycodeType.QMK,
-        ({id}) => id !== 'qmk_lighting',
-      ),
-    )
-      .filter(
-        maybeFilter(keycodes === KeycodeType.WT, ({id}) => id !== 'lighting'),
-      )
-      .filter(
-        maybeFilter(
-          typeof customKeycodes !== 'undefined',
-          ({id}) => id !== 'custom',
-        ),
-      );
+    return getEnabledMenusV3(selectedDefinition);
   }, [selectedDefinition, KeycodeCategories]);
+
+  useEffect(() => {
+    if (!isQuickCapturing) return;
+    dispatch(disableGlobalHotKeys());
+    const onKeyDown = (evt: KeyboardEvent) => {
+      evt.preventDefault();
+      evt.stopPropagation();
+      const pureMods = [
+        'ControlLeft',
+        'ControlRight',
+        'ShiftLeft',
+        'ShiftRight',
+        'AltLeft',
+        'AltRight',
+        'MetaLeft',
+        'MetaRight',
+      ];
+      if (pureMods.includes(evt.code)) return;
+      const result = eventToQmkByte(evt, basicKeyToByte);
+      if (result && selectedKey !== null) {
+        dispatch(updateKeyAction(selectedKey, result.byte));
+        dispatch(
+          updateSelectedKey(
+            disableFastRemap || !selectedKeyDefinitions
+              ? null
+              : getNextKey(selectedKey, selectedKeyDefinitions),
+          ),
+        );
+      }
+      setIsQuickCapturing(false);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      dispatch(enableGlobalHotKeys());
+    };
+  }, [
+    isQuickCapturing,
+    basicKeyToByte,
+    selectedKey,
+    disableFastRemap,
+    selectedKeyDefinitions,
+    dispatch,
+  ]);
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
 
@@ -324,12 +382,14 @@ export const KeycodePane: FC = () => {
       seen.add(kc.code);
       const lutEntry = keycodeLUT && kc.code ? keycodeLUT[kc.code] : undefined;
       const displayName = (lutEntry ? lutEntry.name : kc.name) || '';
+      const macroMatch = kc.code.match(/^MACRO\((\d+)\)$/);
+      const macroCustom = macroMatch ? macroMetaMap[Number(macroMatch[1])] : undefined;
       const haystack = `${displayName} ${kc.shortName || ''} ${kc.code} ${
         lutEntry?.title || kc.title || ''
-      }`.toLowerCase();
+      } ${macroCustom?.name || ''} ${macroCustom?.note || ''}`.toLowerCase();
       return haystack.includes(normalizedSearch);
     });
-  }, [normalizedSearch, enabledMenus, selectedDefinition, keycodeLUT]);
+  }, [normalizedSearch, enabledMenus, selectedDefinition, keycodeLUT, macroMetaMap]);
 
   if (!selectedDefinition || !selectedDevice || !matrixKeycodes) {
     return null;
@@ -412,8 +472,18 @@ export const KeycodePane: FC = () => {
   const renderKeycode = (keycode: IKeycode) => {
     const {code} = keycode;
     const lutEntry = keycodeLUT && code ? keycodeLUT[code] : undefined;
-    const name = lutEntry ? lutEntry.name : keycode.name;
-    const title = lutEntry?.title ?? keycode.title;
+    const macroMatch = code.match(/^MACRO\((\d+)\)$/);
+    const macroCustom = macroMatch
+      ? macroMetaMap[Number(macroMatch[1])]
+      : undefined;
+    const name = macroCustom?.name
+      ? `${keycode.name}\n${macroCustom.name}`
+      : lutEntry
+        ? lutEntry.name
+        : keycode.name;
+    const title = macroCustom?.name
+      ? `${macroCustom.name}${macroCustom.note ? ` — ${macroCustom.note}` : ''}`
+      : lutEntry?.title ?? keycode.title;
     return (
       <Keycode
         key={code}
@@ -422,7 +492,7 @@ export const KeycodePane: FC = () => {
         onMouseOver={() => setMouseOverDesc(title ? `${code}: ${title}` : code)}
         onMouseOut={() => setMouseOverDesc(null)}
       >
-        <KeycodeContent>{name}</KeycodeContent>
+        <KeycodeContent style={{whiteSpace: 'pre-line'}}>{name}</KeycodeContent>
       </Keycode>
     );
   };
@@ -460,10 +530,18 @@ export const KeycodePane: FC = () => {
           </KeycodeList>
         );
       }
+      case 'combo_builder': {
+        return (
+          <CustomKeyBuilder
+            basicKeyToByte={basicKeyToByte}
+            selectedKey={selectedKey}
+            onAssignByte={updateKey}
+          />
+        );
+      }
       case 'custom': {
         if (
-          (!isVIADefinitionV2(selectedDefinition) &&
-            !isVIADefinitionV3(selectedDefinition)) ||
+          !isVIADefinitionV3(selectedDefinition) ||
           !selectedDefinition.customKeycodes
         ) {
           return null;
@@ -516,11 +594,65 @@ export const KeycodePane: FC = () => {
               </ClearSearchButton>
             )}
           </SearchInputWrapper>
-          <span style={{fontSize: 12, color: 'var(--color_label)'}}>
-            {selectedKey === null
-              ? t('Select a key above to remap')
-              : t('Click a keycode below to assign')}
-          </span>
+          <ToolbarActions>
+            <QuickActionBtn
+              type="button"
+              $active={isQuickCapturing}
+              disabled={selectedKey === null}
+              onClick={() => setIsQuickCapturing((v) => !v)}
+              title="Press any key or shortcut on your keyboard to bind it"
+            >
+              {isQuickCapturing ? 'Press key...' : 'Capture'}
+            </QuickActionBtn>
+            <QuickActionBtn
+              type="button"
+              disabled={selectedKey === null}
+              onClick={() => {
+                if (selectedKey !== null) {
+                  setCopiedByte(matrixKeycodes[selectedKey]);
+                }
+              }}
+              title="Copy selected key binding"
+            >
+              Copy
+            </QuickActionBtn>
+            <QuickActionBtn
+              type="button"
+              disabled={selectedKey === null || copiedByte === null}
+              onClick={() => {
+                if (copiedByte !== null) {
+                  updateKey(copiedByte);
+                }
+              }}
+              title="Paste copied key binding onto selected key"
+            >
+              Paste
+            </QuickActionBtn>
+            <QuickActionBtn
+              type="button"
+              disabled={selectedKey === null}
+              onClick={() => handleClick('KC_TRNS')}
+              title="Set selected key to Transparent (fall through to lower layer)"
+            >
+              ▽
+            </QuickActionBtn>
+            <QuickActionBtn
+              type="button"
+              disabled={selectedKey === null}
+              onClick={() => handleClick('KC_NO')}
+              title="Disable selected key (KC_NO)"
+            >
+              Clear
+            </QuickActionBtn>
+            <QuickActionBtn
+              type="button"
+              disabled={selectedKey === null}
+              onClick={() => setShowKeyTextInputModal(true)}
+              title="Enter any raw QMK keycode or 0xHEX code"
+            >
+              Any (QMK)
+            </QuickActionBtn>
+          </ToolbarActions>
         </KeycodeToolbar>
         <KeycodeContainer style={{flex: 1}}>
           {normalizedSearch ? (

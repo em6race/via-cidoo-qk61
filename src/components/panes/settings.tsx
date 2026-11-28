@@ -6,12 +6,8 @@ import {AccentSlider} from '../inputs/accent-slider';
 import {useDispatch} from 'react-redux';
 import {useAppSelector} from 'src/store/hooks';
 import {
-  getShowDesignTab,
-  getShowConsoleTab,
   getDisableFastRemap,
   getShowSliderValuesMode,
-  toggleCreatorMode,
-  toggleConsoleTab,
   toggleFastRemap,
   updateShowSliderValuesMode,
   getThemeMode,
@@ -73,8 +69,6 @@ const SettingsErrorMessage = styled(ErrorMessage)`
 export const Settings = () => {
   const {t} = useTranslation();
   const dispatch = useDispatch();
-  const showDesignTab = useAppSelector(getShowDesignTab);
-  const showConsoleTab = useAppSelector(getShowConsoleTab);
   const disableFastRemap = useAppSelector(getDisableFastRemap);
   const ShowSliderValuesMode = useAppSelector(getShowSliderValuesMode);
   const themeMode = useAppSelector(getThemeMode);
@@ -181,24 +175,6 @@ export const Settings = () => {
           </ControlRow>
 
           <SectionHeader>{t('Workspace & Controls')}</SectionHeader>
-          <ControlRow>
-            <Label>{t('Show Design tab')}</Label>
-            <Detail>
-              <AccentSlider
-                onChange={() => dispatch(toggleCreatorMode())}
-                isChecked={showDesignTab}
-              />
-            </Detail>
-          </ControlRow>
-          <ControlRow>
-            <Label>{t('Show HID Console tab')}</Label>
-            <Detail>
-              <AccentSlider
-                onChange={() => dispatch(toggleConsoleTab())}
-                isChecked={showConsoleTab}
-              />
-            </Detail>
-          </ControlRow>
           <ControlRow>
             <Label>{t('Fast Key Mapping')}</Label>
             <Detail>

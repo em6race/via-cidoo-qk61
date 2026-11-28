@@ -45,6 +45,10 @@ const LAYER_0_CODES = [
   'KC_LCTL', 'KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_RALT', 'MO(1)', 'KC_APP', 'KC_RCTL',
 ];
 
+export const QK61_TEST_KEYCODES: number[] = LAYER_0_CODES.map((code) =>
+  getByteForCode(code, v12BasicKeyToByte),
+);
+
 const LAYER_1_CODES = [
   // Row 0
   'KC_GRV', 'KC_F1', 'KC_F2', 'KC_F3', 'KC_F4', 'KC_F5', 'KC_F6', 'KC_F7', 'KC_F8', 'KC_F9', 'KC_F10', 'KC_F11', 'KC_F12', 'KC_DEL',

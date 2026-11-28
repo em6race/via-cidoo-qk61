@@ -7,7 +7,7 @@ import {
   faCode,
   faCopy,
   faDownload,
-  faEye,
+  faKeyboard,
   faMicrochip,
   faPlug,
   faRotateLeft,
@@ -17,20 +17,15 @@ import {useLocation} from 'wouter';
 import {Pane} from './pane';
 import {SpanOverflowCell} from './grid';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
+import {getSelectedConnectedDevice} from 'src/store/devicesSlice';
 import {
-  ensureSupportedIds,
-  getSelectedConnectedDevice,
-} from 'src/store/devicesSlice';
-import {reloadConnectedDevices} from 'src/store/devicesThunks';
+  activateOfflineStudio,
+  reloadConnectedDevices,
+} from 'src/store/devicesThunks';
 import {
   getSelectedFirmwareVersion,
   getSelectedKeycodesVersion,
 } from 'src/store/firmwareSlice';
-import {
-  loadCustomDefinitions,
-  storeCustomDefinitions,
-} from 'src/store/definitionsSlice';
-import {setShowDesignTab} from 'src/store/settingsSlice';
 import {formatNumberAsHex} from 'src/utils/format';
 import {formatKeycodesVersion} from 'src/utils/keycodes-version';
 import {
@@ -38,7 +33,6 @@ import {
   CIDOO_QK61_V2_JSON_FILENAME,
   CIDOO_QK61_V2_PROFILE,
   CIDOO_QK61_V2_RAW_DEFINITION,
-  CIDOO_QK61_V2_VIA_DEFINITION,
   isCidooQk61V2Vpid,
 } from 'src/config/cidoo-qk61-v2';
 
@@ -464,27 +458,11 @@ export const FirmwarePane: React.FC = () => {
     }
   };
 
-  const handleLoadIntoDesign = () => {
-    dispatch(setShowDesignTab(true));
-    dispatch(
-      loadCustomDefinitions({
-        definitions: [CIDOO_QK61_V2_VIA_DEFINITION],
-        version: 'v3',
-      }),
-    );
-    dispatch(
-      storeCustomDefinitions({
-        definitions: [CIDOO_QK61_V2_VIA_DEFINITION],
-        version: 'v3',
-      }),
-    );
-    dispatch(
-      ensureSupportedIds({
-        productIds: [CIDOO_QK61_V2_VIA_DEFINITION.vendorProductId],
-        version: 'v3',
-      }),
-    );
-    navigate('/design');
+  const handleOpenConfigureStudio = () => {
+    if (!selectedDevice) {
+      dispatch(activateOfflineStudio());
+    }
+    navigate('/');
   };
 
   const uk = lang === 'uk';
@@ -556,9 +534,9 @@ export const FirmwarePane: React.FC = () => {
                 <FontAwesomeIcon icon={faDownload} />
                 {uk ? 'Завантажити CIDOO_QK61_V2.json' : 'Download CIDOO_QK61_V2.json'}
               </SecondaryBtn>
-              <SecondaryBtn type="button" onClick={handleLoadIntoDesign}>
-                <FontAwesomeIcon icon={faEye} />
-                {uk ? 'Відкрити макет у Design' : 'Preview Layout in Design'}
+              <SecondaryBtn type="button" onClick={handleOpenConfigureStudio}>
+                <FontAwesomeIcon icon={faKeyboard} />
+                {uk ? 'Відкрити конфігуратор QK61 V2' : 'Open QK61 V2 Studio'}
               </SecondaryBtn>
               <SecondaryBtn
                 type="button"

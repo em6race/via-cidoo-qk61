@@ -34,6 +34,7 @@ import {
 } from 'src/store/menusSlice';
 import {useTranslation} from 'react-i18next';
 import {isCustomMenuCommandContent} from 'src/utils/custom-menu';
+import {LightingStudioPane} from '../lighting-studio';
 
 type Category = {
   label: string;
@@ -207,6 +208,13 @@ export const Pane: React.FC<Props> = (props: any) => {
 
   if (!selectedDefinition || !selectedCustomMenuData) {
     return null;
+  }
+
+  if (
+    'id_qmk_rgb_matrix_effect' in selectedCustomMenuData ||
+    'id_qmk_rgblight_effect' in selectedCustomMenuData
+  ) {
+    return <LightingStudioPane viaMenu={props.viaMenu} />;
   }
 
   // Handle case where all menus are hidden

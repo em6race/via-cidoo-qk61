@@ -3,9 +3,8 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {splitVendorChunkPlugin} from 'vite';
 import {createHtmlPlugin} from 'vite-plugin-html';
-import fs from 'fs';
 
-const hash = fs.readFileSync('public/definitions/hash.json', 'utf8');
+const hash = '"CIDOO_QK61_V2"';
 
 // https://vitejs.dev/config/
 export default defineConfig({
