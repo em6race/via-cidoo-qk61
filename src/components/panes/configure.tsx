@@ -21,7 +21,7 @@ import * as SaveLoad from './configure-panes/save-load';
 import * as Layouts from './configure-panes/layouts';
 import * as RotaryEncoder from './configure-panes/custom/satisfaction75';
 import {makeCustomMenus} from './configure-panes/custom/menu-generator';
-import {AccentButtonLarge} from '../inputs/accent-button';
+import {AccentButton, AccentButtonLarge} from '../inputs/accent-button';
 import {useAppSelector, useAppDispatch} from 'src/store/hooks';
 import {getSelectedDefinition} from 'src/store/definitionsSlice';
 import {
@@ -30,7 +30,14 @@ import {
   setConfigureKeyboardIsSelectable,
 } from 'src/store/keymapSlice';
 import {useDispatch} from 'react-redux';
-import {reloadConnectedDevices} from 'src/store/devicesThunks';
+import {
+  activateOfflineStudio,
+  reloadConnectedDevices,
+} from 'src/store/devicesThunks';
+import {
+  redoKeymap,
+  undoKeymap,
+} from 'src/store/keymapSlice';
 import {getV3MenuComponents} from 'src/store/menusSlice';
 import {getIsMacroFeatureSupported} from 'src/store/macrosSlice';
 import {getConnectedDevices, getSupportedIds} from 'src/store/devicesSlice';
@@ -68,6 +75,14 @@ const LoaderActions = styled.div`
   align-items: center;
   justify-content: center;
   gap: 12px;
+`;
+
+const SecondaryActionLarge = styled(AccentButton)`
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
 `;
 
 const SecondaryLink = styled(Link)`
@@ -229,10 +244,17 @@ const Loader: React.FC<{
 
       {(showButton || noConnectedDevices) && !noSupportedIds && !isElectron ? (
         <>
-          <AccentButtonLarge onClick={() => dispatch(reloadConnectedDevices())}>
-            <span>{t('Authorize device')}</span>
-            <FontAwesomeIcon size="sm" icon={faPlus} />
-          </AccentButtonLarge>
+          <LoaderActions>
+            <AccentButtonLarge onClick={() => dispatch(reloadConnectedDevices())}>
+              <span>{t('Authorize device')}</span>
+              <FontAwesomeIcon size="sm" icon={faPlus} />
+            </AccentButtonLarge>
+            <SecondaryActionLarge
+              onClick={() => dispatch(activateOfflineStudio())}
+            >
+              <span>Offline Studio (QK61 V2)</span>
+            </SecondaryActionLarge>
+          </LoaderActions>
           <LoaderHint>
             {t(
               'Connect your QMK/VIA keyboard via USB or 2.4G and authorize it, or open Manual and Firmware',
@@ -299,6 +321,33 @@ const ConfigureGrid = () => {
       dispatch(setConfigureKeyboardIsSelectable(true));
     }
   }, [selectedTitle]);
+
+  useEffect(() => {
+    const handleUndoRedo = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          dispatch(redoKeymap() as any);
+        } else {
+          dispatch(undoKeymap() as any);
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        dispatch(redoKeymap() as any);
+      }
+    };
+    window.addEventListener('keydown', handleUndoRedo);
+    return () => window.removeEventListener('keydown', handleUndoRedo);
+  }, [dispatch]);
 
   return (
     <Grid>

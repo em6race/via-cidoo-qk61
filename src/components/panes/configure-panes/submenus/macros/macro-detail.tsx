@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import styled from 'styled-components';
 import {MacroRecorder} from './macro-recorder';
-import {useAppSelector} from 'src/store/hooks';
+import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {faClapperboard, faCode} from '@fortawesome/free-solid-svg-icons';
 import {ScriptMode} from './script-mode';
@@ -14,6 +14,12 @@ import {
 import {getMacroAPI} from 'src/utils/macro-api';
 import {useTranslation} from 'react-i18next';
 import {getSelectedKeycodesVersion} from 'src/store/firmwareSlice';
+import {
+  disableGlobalHotKeys,
+  enableGlobalHotKeys,
+  getMacroMetaMap,
+  setMacroMeta,
+} from 'src/store/settingsSlice';
 
 const ProgressBarContainer = styled.div`
   position: relative;
@@ -87,6 +93,45 @@ const CenterTabContainer = styled(TabContainer)`
   justify-content: center;
 `;
 
+const MetaBar = styled.div`
+  width: 100%;
+  max-width: 960px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+`;
+
+const MetaInput = styled.input`
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border_color_cell);
+  background: var(--bg_control);
+  color: var(--color_label-highlighted);
+  font-size: 13px;
+  box-sizing: border-box;
+
+  &::placeholder {
+    color: var(--color_label);
+  }
+
+  &:focus {
+    border-color: var(--color_accent);
+  }
+`;
+
+const MetaBadge = styled.span`
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--bg_control);
+  border: 1px solid var(--border_color_cell);
+  color: var(--color_accent-text, var(--color_accent));
+`;
+
 type Props = {
   macroExpressions: string[];
   selectedMacro: number;
@@ -114,11 +159,11 @@ const BufferSizeUsage = () => {
   const connectedDevice = useAppSelector(getSelectedConnectedDevice);
   const api = useAppSelector(getSelectedKeyboardAPI);
   const keycodesVersion = useAppSelector(getSelectedKeycodesVersion);
-  if (!connectedDevice || !api) {
+  if (!connectedDevice || !bufferSize) {
     return null;
   }
   const {protocol} = connectedDevice;
-  const macroApi = getMacroAPI(protocol, keycodesVersion, api);
+  const macroApi = getMacroAPI(protocol, keycodesVersion, api as any);
   const bytesUsed = macroApi.rawKeycodeSequencesToMacroBytes(ast).length;
   return (
     <ProgressBarContainer>
@@ -133,15 +178,37 @@ const BufferSizeUsage = () => {
 };
 
 export const MacroDetailPane: React.FC<Props> = (props) => {
+  const dispatch = useAppDispatch();
+  const macroMetaMap = useAppSelector(getMacroMetaMap);
+  const currentMeta = macroMetaMap[props.selectedMacro] || {name: '', note: ''};
   const currentMacro = props.macroExpressions[props.selectedMacro] || '';
   const [showAdvancedView, setShowAdvancedView] = React.useState(false);
   const ast = useAppSelector((state) => state.macros.ast);
   const isDelaySupported = useAppSelector(getIsDelaySupported);
   const [unsavedMacro, setUnsavedMacro] = useState(currentMacro);
+  const [macroName, setMacroName] = useState(currentMeta.name || '');
+  const [macroNote, setMacroNote] = useState(currentMeta.note || '');
 
   useEffect(() => {
     setUnsavedMacro(currentMacro);
   }, [currentMacro]);
+
+  useEffect(() => {
+    setMacroName(currentMeta.name || '');
+    setMacroNote(currentMeta.note || '');
+  }, [props.selectedMacro, currentMeta.name, currentMeta.note]);
+
+  const commitMeta = useCallback(
+    (name: string, note: string) => {
+      dispatch(
+        setMacroMeta({
+          macroIndex: props.selectedMacro,
+          meta: {name, note},
+        }),
+      );
+    },
+    [dispatch, props.selectedMacro],
+  );
 
   const undoChanges = useCallback(() => {
     setUnsavedMacro(currentMacro);
@@ -178,6 +245,35 @@ export const MacroDetailPane: React.FC<Props> = (props) => {
           </MacroTab>
         </TabBar>
       </CenterTabContainer>
+      <MetaBar>
+        <MetaBadge>{`M${props.selectedMacro}`}</MetaBadge>
+        <MetaInput
+          type="text"
+          value={macroName}
+          placeholder="Macro name (e.g. Email, Git push)..."
+          aria-label="Macro name"
+          style={{width: 220}}
+          onFocus={() => dispatch(disableGlobalHotKeys())}
+          onBlur={() => {
+            dispatch(enableGlobalHotKeys());
+            commitMeta(macroName, macroNote);
+          }}
+          onChange={(e) => setMacroName(e.target.value)}
+        />
+        <MetaInput
+          type="text"
+          value={macroNote}
+          placeholder="Optional note..."
+          aria-label="Macro note"
+          style={{flex: 1, minWidth: 180}}
+          onFocus={() => dispatch(disableGlobalHotKeys())}
+          onBlur={() => {
+            dispatch(enableGlobalHotKeys());
+            commitMeta(macroName, macroNote);
+          }}
+          onChange={(e) => setMacroNote(e.target.value)}
+        />
+      </MetaBar>
       <BufferSizeUsage />
       {showAdvancedView ? (
         <ScriptMode

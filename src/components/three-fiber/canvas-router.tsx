@@ -9,7 +9,7 @@ import {
   useProgress,
 } from '@react-three/drei';
 import {Canvas} from '@react-three/fiber';
-import {DefinitionVersionMap, KeyColorType} from '@the-via/reader';
+import {DefinitionVersionMap} from '@the-via/reader';
 import cubeySrc from 'assets/models/cubey.glb';
 import glbSrc from 'assets/models/keyboard_components.glb';
 import React, {
@@ -25,7 +25,10 @@ import {
   getCustomDefinitions,
   getSelectedDefinition,
 } from 'src/store/definitionsSlice';
-import {reloadConnectedDevices} from 'src/store/devicesThunks';
+import {
+  activateOfflineStudio,
+  reloadConnectedDevices,
+} from 'src/store/devicesThunks';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {
   getConfigureKeyboardIsSelectable,
@@ -197,16 +200,32 @@ export const NonSuspenseCanvasRouter = () => {
           >
             {showAuthorizeButton && showLoader ? (
               !selectedDefinition ? (
-                <AccentButtonLarge
-                  onClick={() => dispatch(reloadConnectedDevices())}
-                  style={{width: 'max-content'}}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    justifyContent: 'center',
+                    width: 'max-content',
+                  }}
                 >
-                  Authorize device
-                  <FontAwesomeIcon
-                    style={{marginLeft: '10px'}}
-                    icon={faUnlock}
-                  />
-                </AccentButtonLarge>
+                  <AccentButtonLarge
+                    onClick={() => dispatch(reloadConnectedDevices())}
+                    style={{width: 'max-content'}}
+                  >
+                    Authorize device
+                    <FontAwesomeIcon
+                      style={{marginLeft: '10px'}}
+                      icon={faUnlock}
+                    />
+                  </AccentButtonLarge>
+                  <AccentButtonLarge
+                    onClick={() => dispatch(activateOfflineStudio())}
+                    style={{width: 'max-content'}}
+                  >
+                    Offline Studio (QK61 V2)
+                  </AccentButtonLarge>
+                </div>
               ) : (
                 <div
                   style={{

@@ -354,11 +354,12 @@ const CodeChip = styled.code`
   font-size: 12px;
   font-weight: 500;
   font-family: var(--font-mono);
-  color: var(--color_accent-text, var(--color_accent));
+  color: var(--color_label-highlighted);
   background: var(--bg_menu);
   padding: 2px 8px;
   border-radius: 6px;
-  border: 1px solid var(--border_color_cell);
+  border: 1px solid var(--border_color_icon);
+  border-bottom-width: 2px;
 `;
 
 const KeyLabel = styled.span`

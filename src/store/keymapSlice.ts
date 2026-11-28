@@ -18,9 +18,42 @@ import {
   selectDevice,
 } from './devicesSlice';
 import {KeyboardAPI} from 'src/utils/keyboard-api';
+import {
+  createDefaultQk61Layers,
+  isOfflineDevicePath,
+  saveOfflineDraft,
+} from 'src/utils/offline-studio';
+
+const MAX_KEYMAP_HISTORY = 30;
+
+type KeymapHistory = {
+  past: Layer[][];
+  future: Layer[][];
+};
+
+const cloneLayers = (layers: Layer[]): Layer[] =>
+  layers.map((layer) => ({
+    isLoaded: layer.isLoaded,
+    keymap: [...layer.keymap],
+  }));
+
+const recordHistorySnapshot = (
+  historyMap: Record<string, KeymapHistory>,
+  devicePath: string,
+  layers?: Layer[],
+) => {
+  if (!layers || layers.length === 0) {
+    return;
+  }
+  const entry = historyMap[devicePath] || {past: [], future: []};
+  entry.past = [...entry.past.slice(-(MAX_KEYMAP_HISTORY - 1)), cloneLayers(layers)];
+  entry.future = [];
+  historyMap[devicePath] = entry;
+};
 
 type KeymapState = {
   rawDeviceMap: DeviceLayerMap;
+  historyMap: Record<string, KeymapHistory>;
   numberOfLayers: number;
   selectedLayerIndex: number;
   selectedKey: number | null;
@@ -30,6 +63,7 @@ type KeymapState = {
 
 const initialState: KeymapState = {
   rawDeviceMap: {},
+  historyMap: {},
   numberOfLayers: 4,
   selectedLayerIndex: 0,
   selectedKey: null,
@@ -88,10 +122,21 @@ const keymapSlice = createSlice({
     },
     saveKeymapSuccess: (
       state,
-      action: PayloadAction<{layers: Layer[]; devicePath: string}>,
+      action: PayloadAction<{
+        layers: Layer[];
+        devicePath: string;
+        recordHistory?: boolean;
+      }>,
     ) => {
-      const {layers, devicePath} = action.payload;
-      state.rawDeviceMap[devicePath] = layers;
+      const {layers, devicePath, recordHistory = false} = action.payload;
+      if (recordHistory) {
+        recordHistorySnapshot(
+          state.historyMap,
+          devicePath,
+          state.rawDeviceMap[devicePath],
+        );
+      }
+      state.rawDeviceMap[devicePath] = cloneLayers(layers);
     },
     setKey: (
       state,
@@ -99,13 +144,50 @@ const keymapSlice = createSlice({
         devicePath: string;
         keymapIndex: number;
         value: number;
+        recordHistory?: boolean;
       }>,
     ) => {
-      const {keymapIndex, value, devicePath} = action.payload;
+      const {
+        keymapIndex,
+        value,
+        devicePath,
+        recordHistory = true,
+      } = action.payload;
       const {selectedLayerIndex} = state;
 
+      if (recordHistory) {
+        recordHistorySnapshot(
+          state.historyMap,
+          devicePath,
+          state.rawDeviceMap[devicePath],
+        );
+      }
       state.rawDeviceMap[devicePath][selectedLayerIndex].keymap[keymapIndex] =
         value;
+    },
+    applyUndoSnapshot: (state, action: PayloadAction<{devicePath: string}>) => {
+      const {devicePath} = action.payload;
+      const history = state.historyMap[devicePath];
+      const current = state.rawDeviceMap[devicePath];
+      if (!history || history.past.length === 0 || !current) {
+        return;
+      }
+      const previous = history.past[history.past.length - 1];
+      history.past = history.past.slice(0, -1);
+      history.future = [...history.future, cloneLayers(current)];
+      state.rawDeviceMap[devicePath] = cloneLayers(previous);
+    },
+    applyRedoSnapshot: (state, action: PayloadAction<{devicePath: string}>) => {
+      const {devicePath} = action.payload;
+      const history = state.historyMap[devicePath];
+      const current = state.rawDeviceMap[devicePath];
+      if (!history || history.future.length === 0 || !current) {
+        return;
+      }
+      const next = history.future[history.future.length - 1];
+      history.future = history.future.slice(0, -1);
+      history.past = [...history.past, cloneLayers(current)];
+      state.rawDeviceMap[devicePath] = cloneLayers(next);
     },
   },
   extraReducers: (builder) => {
@@ -125,6 +207,8 @@ export const {
   saveKeymapSuccess,
   setConfigureKeyboardIsSelectable,
   setSelectedPaletteColor,
+  applyUndoSnapshot,
+  applyRedoSnapshot,
 } = keymapSlice.actions;
 
 export default keymapSlice.reducer;
@@ -156,24 +240,39 @@ export const loadKeymapFromDevice =
 // TODO: why isn't this keymap of type Keymap i.e. number[]?
 // TODO: should this be using the current selected device? not sure
 export const saveRawKeymapToDevice =
-  (keymap: number[][], connectedDevice: ConnectedDevice): AppThunk =>
+  (
+    keymap: number[][],
+    connectedDevice: ConnectedDevice,
+    recordHistory = true,
+  ): AppThunk =>
   async (dispatch, getState) => {
     const state = getState();
     const {path} = connectedDevice;
-    const api = getSelectedKeyboardAPI(state);
     const definition = getSelectedDefinition(state);
-    if (!path || !definition || !api) {
+    if (!path || !definition) {
+      return;
+    }
+
+    const layers = keymap.map((layer) => ({
+      keymap: [...layer],
+      isLoaded: true,
+    }));
+
+    if (isOfflineDevicePath(path)) {
+      saveOfflineDraft({layers: keymap.map((l) => [...l])});
+      dispatch(saveKeymapSuccess({layers, devicePath: path, recordHistory}));
+      return;
+    }
+
+    const api = getSelectedKeyboardAPI(state);
+    if (!api) {
       return;
     }
 
     const {matrix} = definition;
 
     await api.writeRawMatrix(matrix, keymap);
-    const layers = keymap.map((layer) => ({
-      keymap: layer,
-      isLoaded: true,
-    }));
-    dispatch(saveKeymapSuccess({layers, devicePath: path}));
+    dispatch(saveKeymapSuccess({layers, devicePath: path, recordHistory}));
   };
 
 export const updateKey =
@@ -182,21 +281,156 @@ export const updateKey =
     const state = getState();
     const keys = getSelectedKeyDefinitions(state);
     const connectedDevice = getSelectedConnectedDevice(state);
-    const api = getSelectedKeyboardAPI(state);
     const selectedDefinition = getSelectedDefinition(state);
-    if (!connectedDevice || !keys || !selectedDefinition || !api) {
+    if (!connectedDevice || !keys || !selectedDefinition) {
       return;
     }
 
     const selectedLayerIndex = getSelectedLayerIndex(state);
     const {path} = connectedDevice;
     const {row, col} = keys[keyIndex];
-    await api.setKey(selectedLayerIndex, row, col, value);
-
     const {matrix} = selectedDefinition;
     const keymapIndex = row * matrix.cols + col;
 
+    if (isOfflineDevicePath(path)) {
+      dispatch(setKey({keymapIndex, value, devicePath: path}));
+      const updatedLayers = getSelectedRawLayers(getState()).map((l) => [
+        ...l.keymap,
+      ]);
+      saveOfflineDraft({layers: updatedLayers});
+      return;
+    }
+
+    const api = getSelectedKeyboardAPI(state);
+    if (!api) {
+      return;
+    }
+
+    await api.setKey(selectedLayerIndex, row, col, value);
     dispatch(setKey({keymapIndex, value, devicePath: path}));
+  };
+
+export const undoKeymap = (): AppThunk => async (dispatch, getState) => {
+  const state = getState();
+  const connectedDevice = getSelectedConnectedDevice(state);
+  const definition = getSelectedDefinition(state);
+  if (!connectedDevice || !definition) {
+    return;
+  }
+  const {path} = connectedDevice;
+  const history = state.keymap.historyMap[path];
+  if (!history || history.past.length === 0) {
+    return;
+  }
+
+  dispatch(applyUndoSnapshot({devicePath: path}));
+  const restoredRaw = getSelectedRawLayers(getState()).map((l) => [...l.keymap]);
+  if (isOfflineDevicePath(path)) {
+    saveOfflineDraft({layers: restoredRaw});
+    return;
+  }
+  const api = getSelectedKeyboardAPI(getState());
+  if (api) {
+    await api.writeRawMatrix(definition.matrix, restoredRaw);
+  }
+};
+
+export const redoKeymap = (): AppThunk => async (dispatch, getState) => {
+  const state = getState();
+  const connectedDevice = getSelectedConnectedDevice(state);
+  const definition = getSelectedDefinition(state);
+  if (!connectedDevice || !definition) {
+    return;
+  }
+  const {path} = connectedDevice;
+  const history = state.keymap.historyMap[path];
+  if (!history || history.future.length === 0) {
+    return;
+  }
+
+  dispatch(applyRedoSnapshot({devicePath: path}));
+  const restoredRaw = getSelectedRawLayers(getState()).map((l) => [...l.keymap]);
+  if (isOfflineDevicePath(path)) {
+    saveOfflineDraft({layers: restoredRaw});
+    return;
+  }
+  const api = getSelectedKeyboardAPI(getState());
+  if (api) {
+    await api.writeRawMatrix(definition.matrix, restoredRaw);
+  }
+};
+
+export const copyLayerToCurrent =
+  (sourceLayerIndex: number): AppThunk =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const connectedDevice = getSelectedConnectedDevice(state);
+    const rawLayers = getSelectedRawLayers(state);
+    const targetLayerIndex = getSelectedLayerIndex(state);
+    if (
+      !connectedDevice ||
+      !rawLayers[sourceLayerIndex] ||
+      !rawLayers[targetLayerIndex] ||
+      sourceLayerIndex === targetLayerIndex
+    ) {
+      return;
+    }
+
+    const nextKeymap = rawLayers.map((layer, idx) =>
+      idx === targetLayerIndex
+        ? [...rawLayers[sourceLayerIndex].keymap]
+        : [...layer.keymap],
+    );
+    await dispatch(saveRawKeymapToDevice(nextKeymap, connectedDevice, true));
+  };
+
+export const clearCurrentLayer =
+  (fillCode: number): AppThunk =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const connectedDevice = getSelectedConnectedDevice(state);
+    const rawLayers = getSelectedRawLayers(state);
+    const targetLayerIndex = getSelectedLayerIndex(state);
+    const keys = getSelectedKeyDefinitions(state);
+    const definition = getSelectedDefinition(state);
+    if (
+      !connectedDevice ||
+      !definition ||
+      !rawLayers[targetLayerIndex]
+    ) {
+      return;
+    }
+
+    const {cols} = definition.matrix;
+    const nextLayer = [...rawLayers[targetLayerIndex].keymap];
+    keys.forEach(({row, col}) => {
+      nextLayer[row * cols + col] = fillCode;
+    });
+
+    const nextKeymap = rawLayers.map((layer, idx) =>
+      idx === targetLayerIndex ? nextLayer : [...layer.keymap],
+    );
+    await dispatch(saveRawKeymapToDevice(nextKeymap, connectedDevice, true));
+  };
+
+export const resetOfflineLayerToDefault =
+  (layerIndex?: number): AppThunk =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const connectedDevice = getSelectedConnectedDevice(state);
+    const rawLayers = getSelectedRawLayers(state);
+    const targetLayerIndex = layerIndex ?? getSelectedLayerIndex(state);
+    if (!connectedDevice || !isOfflineDevicePath(connectedDevice.path)) {
+      return;
+    }
+    const defaults = createDefaultQk61Layers();
+    if (!defaults[targetLayerIndex] || !rawLayers[targetLayerIndex]) {
+      return;
+    }
+    const nextKeymap = rawLayers.map((layer, idx) =>
+      idx === targetLayerIndex ? defaults[targetLayerIndex] : [...layer.keymap],
+    );
+    await dispatch(saveRawKeymapToDevice(nextKeymap, connectedDevice, true));
   };
 
 export const getConfigureKeyboardIsSelectable = (state: RootState) =>
@@ -257,4 +491,18 @@ export const getSelectedKeymap = createSelector(
   getSelectedKeymaps,
   getSelectedLayerIndex,
   (deviceLayers, layerIndex) => deviceLayers && deviceLayers[layerIndex],
+);
+
+export const getKeymapHistoryMap = (state: RootState) => state.keymap.historyMap;
+
+export const getUndoCount = createSelector(
+  getKeymapHistoryMap,
+  getSelectedDevicePath,
+  (historyMap, path) => (path && historyMap[path]?.past.length) || 0,
+);
+
+export const getRedoCount = createSelector(
+  getKeymapHistoryMap,
+  getSelectedDevicePath,
+  (historyMap, path) => (path && historyMap[path]?.future.length) || 0,
 );

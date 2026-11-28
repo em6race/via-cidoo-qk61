@@ -62,7 +62,7 @@ export const Pane: FC = () => {
   const {basicKeyToByte, byteToKey} = useAppSelector(getBasicKeyToByte);
 
   // TODO: improve typing so we can remove this
-  if (!selectedDefinition || !selectedDevice || !api) {
+  if (!selectedDefinition || !selectedDevice) {
     return null;
   }
 
@@ -70,6 +70,9 @@ export const Pane: FC = () => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const getEncoderValues = async () => {
+    if (!api) {
+      return [];
+    }
     const {layouts} = selectedDefinition;
     const {keys, optionKeys} = layouts;
     const encoders = [
@@ -215,7 +218,7 @@ export const Pane: FC = () => {
       // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
       await dispatch(saveRawKeymapToDevice(keymap, selectedDevice));
 
-      if (saveFile.encoders) {
+      if (api && saveFile.encoders) {
         await Promise.all(
           saveFile.encoders.map((encoder, id) =>
             Promise.all(

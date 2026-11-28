@@ -15,6 +15,7 @@ import {
 } from './devicesSlice';
 import type {AppThunk, RootState} from './index';
 import {getSelectedKeycodesVersion} from './firmwareSlice';
+import {isOfflineDevicePath, saveOfflineDraft} from 'src/utils/offline-studio';
 
 type MacrosState = {
   ast: RawKeycodeSequence[];
@@ -93,9 +94,19 @@ export const saveMacros =
   (connectedDevice: ConnectedDevice, macros: string[]): AppThunk =>
   async (dispatch, getState) => {
     const state = getState();
-    const api = getSelectedKeyboardAPI(state) as KeyboardAPI;
     const keycodesVersion = getSelectedKeycodesVersion(state);
     const {protocol} = connectedDevice;
+    if (isOfflineDevicePath(connectedDevice.path)) {
+      const sequences = macros.map((expression) => {
+        const optimizedSequence = expressionToSequence(expression);
+        return optimizedSequenceToRawSequence(optimizedSequence);
+      });
+      saveOfflineDraft({macros});
+      dispatch(saveMacrosSuccess({ast: sequences}));
+      return;
+    }
+
+    const api = getSelectedKeyboardAPI(state) as KeyboardAPI;
     const macroApi = getMacroAPI(protocol, keycodesVersion, api);
     if (macroApi) {
       const sequences = macros.map((expression) => {

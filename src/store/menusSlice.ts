@@ -35,6 +35,8 @@ import {
 } from './devicesSlice';
 import type {AppThunk, RootState} from './index';
 import {getSelectedFirmwareVersion} from './firmwareSlice';
+import {isOfflineDevicePath, saveOfflineDraft} from 'src/utils/offline-studio';
+import type {LightingScene} from 'src/utils/studio-metadata';
 
 type CustomMenuData = {
   [commandName: string]: number[] | number[][];
@@ -119,6 +121,11 @@ export const updateCustomMenuValue =
       }),
     );
 
+    if (isOfflineDevicePath(path)) {
+      saveOfflineDraft({menuData: data as Record<string, number[]>});
+      return;
+    }
+
     const api = getSelectedKeyboardAPI(state) as KeyboardAPI;
     api.setCustomMenuValue(...rest.slice(0));
 
@@ -135,8 +142,11 @@ export const updateCustomMenuRangeValue =
     const menuData = getSelectedCustomMenuData(state);
     const rangeControls = getCustomRangeControls(state);
     const control = rangeControls[command];
+    const isOffline = connectedDevice
+      ? isOfflineDevicePath(connectedDevice.path)
+      : false;
 
-    if (!connectedDevice || !api || !menuData || !control) {
+    if (!connectedDevice || (!api && !isOffline) || !menuData || !control) {
       return;
     }
 
@@ -177,6 +187,15 @@ export const updateCustomMenuRangeValue =
       }),
     );
 
+    if (isOffline) {
+      saveOfflineDraft({menuData: updatedMenuData as Record<string, number[]>});
+      return;
+    }
+
+    if (!api) {
+      return;
+    }
+
     const channels = new Set<number>();
     for (const [id, value] of updates) {
       const command = encodeRangeCommand(
@@ -187,6 +206,62 @@ export const updateCustomMenuRangeValue =
       const channel = command[0];
       await api.setCustomMenuValue(...command);
       channels.add(channel);
+    }
+    for (const channel of channels) {
+      await api.commitCustomMenu(channel);
+    }
+  };
+
+export const applyLightingScene =
+  (scene: Pick<LightingScene, 'backlight' | 'logo'>): AppThunk =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const connectedDevice = getSelectedConnectedDevice(state);
+    const menuData = getSelectedCustomMenuData(state) || {};
+    const commands = getCustomCommands(state) as Record<string, number[]>;
+    if (!connectedDevice) {
+      return;
+    }
+
+    const nextEntries: Record<string, number[]> = {
+      id_qmk_rgb_matrix_brightness: [scene.backlight.brightness],
+      id_qmk_rgb_matrix_effect: [scene.backlight.effect],
+      id_qmk_rgb_matrix_effect_speed: [scene.backlight.speed],
+      id_qmk_rgb_matrix_color: [...scene.backlight.color],
+      id_qmk_rgblight_brightness: [scene.logo.brightness],
+      id_qmk_rgblight_effect: [scene.logo.effect],
+      id_qmk_rgblight_effect_speed: [scene.logo.speed],
+      id_qmk_rgblight_color: [...scene.logo.color],
+    };
+
+    const nextMenuData = {
+      ...menuData,
+      ...nextEntries,
+    };
+
+    dispatch(
+      updateSelectedCustomMenuData({
+        devicePath: connectedDevice.path,
+        menuData: nextMenuData,
+      }),
+    );
+
+    if (isOfflineDevicePath(connectedDevice.path)) {
+      saveOfflineDraft({menuData: nextMenuData as Record<string, number[]>});
+      return;
+    }
+
+    const api = getSelectedKeyboardAPI(state);
+    if (!api) {
+      return;
+    }
+
+    const channels = new Set<number>();
+    for (const [key, val] of Object.entries(nextEntries)) {
+      const cmdPrefix = commands[key];
+      if (!cmdPrefix || !Array.isArray(val)) continue;
+      channels.add(cmdPrefix[0]);
+      await api.setCustomMenuValue(...cmdPrefix, ...val);
     }
     for (const channel of channels) {
       await api.commitCustomMenu(channel);

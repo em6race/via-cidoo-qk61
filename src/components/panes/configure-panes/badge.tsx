@@ -21,6 +21,10 @@ import {
   getConnectedDefinitionNames,
   getSelectedDefinitionName,
 } from 'src/store/definitionNameSlice';
+import {
+  isOfflineDevicePath,
+  OFFLINE_QK61_DEVICE_PATH,
+} from 'src/utils/offline-studio';
 
 const Container = styled.div`
   position: relative;
@@ -158,10 +162,18 @@ const KeyboardSelectors: React.FC<{
               key={path}
               onClick={() => props.selectKeyboard(path as string)}
             >
-              {name}
+              {isOfflineDevicePath(path) ? `${name} (Offline)` : name}
             </KeyboardButton>
           );
         })}
+
+        {!props.keyboards.some(([path]) => isOfflineDevicePath(path)) && (
+          <KeyboardButton
+            onClick={() => props.selectKeyboard(OFFLINE_QK61_DEVICE_PATH)}
+          >
+            <span>QK61 V2 Offline Studio</span>
+          </KeyboardButton>
+        )}
 
         {!isElectron && (
           <KeyboardButton onClick={requestAndChangeDevice}>
@@ -213,7 +225,9 @@ export const Badge = () => {
     <Container>
       <KeyboardTitle type="button" onClick={() => setShowList(!showList)}>
         <span style={{overflow: 'hidden', textOverflow: 'ellipsis'}}>
-          {selectedDefinitionName}
+          {isOfflineDevicePath(selectedPath)
+            ? `${selectedDefinitionName} · Offline`
+            : selectedDefinitionName}
         </span>
 
         <FontAwesomeIcon

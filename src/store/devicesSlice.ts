@@ -12,6 +12,7 @@ import type {
 
 import type {RootState} from './index';
 import {CIDOO_QK61_V2_VPID} from 'src/config/cidoo-qk61-v2';
+import {isOfflineDevicePath} from 'src/utils/offline-studio';
 
 type DevicesState = {
   selectedDevicePath: string | null;
@@ -145,6 +146,15 @@ export const getIsSelectedDeviceReady = (state: RootState) =>
   state.devices.selectedDevicePath !== null &&
   state.devices.readyDevicePath === state.devices.selectedDevicePath;
 export const getSupportedIds = (state: RootState) => state.devices.supportedIds;
+export const getConnectedRealDevices = createSelector(
+  getConnectedDevices,
+  (devices) =>
+    Object.values(devices).filter((device) => !isOfflineDevicePath(device.path)),
+);
+export const getIsOfflineDeviceSelected = createSelector(
+  getSelectedDevicePath,
+  (path) => isOfflineDevicePath(path),
+);
 export const getSelectedConnectedDevice = createSelector(
   getConnectedDevices,
   getSelectedDevicePath,
@@ -152,5 +162,5 @@ export const getSelectedConnectedDevice = createSelector(
 );
 export const getSelectedKeyboardAPI = createSelector(
   getSelectedDevicePath,
-  (path) => path && new KeyboardAPI(path),
+  (path) => (path && !isOfflineDevicePath(path) ? new KeyboardAPI(path) : undefined),
 );

@@ -12,6 +12,13 @@ import {makeSRGBTheme} from 'src/utils/keyboard-rendering';
 import {updateCSSVariables} from 'src/utils/color-math';
 import {webGLIsAvailable} from 'src/utils/test-webgl';
 import {DefinitionVersion} from '@the-via/reader';
+import {
+  LightingScene,
+  loadStudioMetadata,
+  MacroMetaEntry,
+  saveStudioMetadata,
+  StudioMetadata,
+} from 'src/utils/studio-metadata';
 
 // TODO: why are these settings mixed? Is it because we only want some of them cached? SHould we rename to "CachedSettings"?
 type SettingsState = Settings & {
@@ -19,6 +26,7 @@ type SettingsState = Settings & {
   restartRequired: boolean;
   allowGlobalHotKeys: boolean;
   showDesignTabConfirmationNotice: boolean;
+  studio: StudioMetadata;
 };
 
 const initialState: SettingsState = {
@@ -27,6 +35,7 @@ const initialState: SettingsState = {
   restartRequired: false,
   allowGlobalHotKeys: false,
   showDesignTabConfirmationNotice: false,
+  studio: loadStudioMetadata(),
 };
 
 const toggleBool = (
@@ -131,6 +140,61 @@ const settingsSlice = createSlice({
       state.stageHeight = action.payload;
       setSettings(state);
     },
+    setLayerName: (
+      state,
+      action: PayloadAction<{layerIndex: number; name: string}>,
+    ) => {
+      const {layerIndex, name} = action.payload;
+      const trimmed = name.trim();
+      if (trimmed) {
+        state.studio.layerNames[layerIndex] = trimmed;
+      } else {
+        delete state.studio.layerNames[layerIndex];
+      }
+      saveStudioMetadata(state.studio);
+    },
+    setMacroMeta: (
+      state,
+      action: PayloadAction<{macroIndex: number; meta: MacroMetaEntry}>,
+    ) => {
+      const {macroIndex, meta} = action.payload;
+      const trimmedName = meta.name.trim();
+      const trimmedNote = meta.note?.trim();
+      if (!trimmedName && !trimmedNote) {
+        delete state.studio.macroMeta[macroIndex];
+      } else {
+        state.studio.macroMeta[macroIndex] = {
+          name: trimmedName,
+          ...(trimmedNote ? {note: trimmedNote} : {}),
+        };
+      }
+      saveStudioMetadata(state.studio);
+    },
+    saveLightingScene: (state, action: PayloadAction<LightingScene>) => {
+      const idx = state.studio.lightingScenes.findIndex(
+        (s) => s.id === action.payload.id,
+      );
+      if (idx >= 0) {
+        state.studio.lightingScenes[idx] = action.payload;
+      } else {
+        state.studio.lightingScenes.push(action.payload);
+      }
+      saveStudioMetadata(state.studio);
+    },
+    deleteLightingScene: (state, action: PayloadAction<string>) => {
+      state.studio.lightingScenes = state.studio.lightingScenes.filter(
+        (s) => s.id !== action.payload,
+      );
+      saveStudioMetadata(state.studio);
+    },
+    setSyncLogoWithBacklight: (state, action: PayloadAction<boolean>) => {
+      state.studio.syncLogoWithBacklight = action.payload;
+      saveStudioMetadata(state.studio);
+    },
+    setLiveRgbPreviewEnabled: (state, action: PayloadAction<boolean>) => {
+      state.studio.liveRgbPreviewEnabled = action.payload;
+      saveStudioMetadata(state.studio);
+    },
   },
 });
 
@@ -152,6 +216,12 @@ export const {
   updateDesignDefinitionVersion,
   updateHostKeyboardLayout,
   updateStageHeight,
+  setLayerName,
+  setMacroMeta,
+  saveLightingScene,
+  deleteLightingScene,
+  setSyncLogoWithBacklight,
+  setLiveRgbPreviewEnabled,
 } = settingsSlice.actions;
 
 export default settingsSlice.reducer;
@@ -197,3 +267,13 @@ export const getHostKeyboardLayout = (state: RootState) =>
   state.settings.hostKeyboardLayout;
 export const getStageHeight = (state: RootState) =>
   state.settings.stageHeight ?? null;
+export const getLayerNames = (state: RootState) =>
+  state.settings.studio.layerNames;
+export const getMacroMetaMap = (state: RootState) =>
+  state.settings.studio.macroMeta;
+export const getCustomLightingScenes = (state: RootState) =>
+  state.settings.studio.lightingScenes;
+export const getSyncLogoWithBacklight = (state: RootState) =>
+  state.settings.studio.syncLogoWithBacklight;
+export const getLiveRgbPreviewEnabled = (state: RootState) =>
+  state.settings.studio.liveRgbPreviewEnabled;

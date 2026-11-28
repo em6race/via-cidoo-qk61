@@ -15,14 +15,16 @@ import {
   getDefinitions,
   loadStoredCustomDefinitions,
 } from './definitionsSlice';
-import {loadKeymapFromDevice} from './keymapSlice';
+import {loadKeymapFromDevice, getSelectedRawLayers, saveKeymapSuccess, saveRawKeymapToDevice, setNumberOfLayers} from './keymapSlice';
 import {updateLightingData} from './lightingSlice';
-import {loadMacros} from './macrosSlice';
-import {updateV3MenuData} from './menusSlice';
+import {getExpressions, loadMacros, loadMacrosSuccess, saveMacros} from './macrosSlice';
+import {getCustomCommands, getSelectedCustomMenuData, updateSelectedCustomMenuData, updateV3MenuData} from './menusSlice';
 import {
   clearAllDevices,
   getConnectedDevices,
+  getConnectedRealDevices,
   getForceAuthorize,
+  getSelectedConnectedDevice,
   getSelectedDevicePath,
   getSupportedIds,
   selectDevice,
@@ -33,6 +35,18 @@ import {
   updateUnresolvedDefinitionDevices,
   updateSupportedIds,
 } from './devicesSlice';
+import {
+  isOfflineDevicePath,
+  loadOfflineDraft,
+  OFFLINE_QK61_DEVICE,
+  OFFLINE_QK61_DEVICE_PATH,
+  rawLayersToStateLayers,
+  saveOfflineDraft,
+} from 'src/utils/offline-studio';
+import {
+  expressionToSequence,
+  optimizedSequenceToRawSequence,
+} from 'src/utils/macro-api/macro-api.common';
 import type {
   AuthorizedDevice,
   AuthorizedDevices,
@@ -51,9 +65,109 @@ import {KeycodesVersionProtocolError} from 'src/utils/keycodes-version';
 
 const selectConnectedDeviceRetry = createRetry(8, 100);
 
+export const activateOfflineStudio = (): AppThunk => async (dispatch, getState) => {
+  const existing = getConnectedDevices(getState());
+  const nextConnected = {
+    ...existing,
+    [OFFLINE_QK61_DEVICE_PATH]: OFFLINE_QK61_DEVICE,
+  };
+  dispatch(updateConnectedDevices(nextConnected));
+  dispatch(selectDevice(OFFLINE_QK61_DEVICE));
+
+  const draft = loadOfflineDraft();
+  dispatch(setNumberOfLayers(draft.layers.length));
+  dispatch(
+    saveKeymapSuccess({
+      layers: rawLayersToStateLayers(draft.layers),
+      devicePath: OFFLINE_QK61_DEVICE_PATH,
+      recordHistory: false,
+    }),
+  );
+
+  const ast = draft.macros.map((expr) =>
+    optimizedSequenceToRawSequence(expressionToSequence(expr)),
+  );
+  dispatch(
+    loadMacrosSuccess({
+      ast,
+      macroBufferSize: 1024,
+      macroCount: draft.macros.length,
+    }),
+  );
+
+  dispatch(
+    updateSelectedCustomMenuData({
+      devicePath: OFFLINE_QK61_DEVICE_PATH,
+      menuData: draft.menuData,
+    }),
+  );
+  dispatch(markDeviceReady(OFFLINE_QK61_DEVICE_PATH));
+};
+
+export const saveConnectedDeviceToOfflineDraft =
+  (): AppThunk<Promise<boolean>> => async (_dispatch, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    if (!device || isOfflineDevicePath(device.path)) {
+      return false;
+    }
+    const rawLayers = getSelectedRawLayers(state);
+    const expressions = getExpressions(state);
+    const menuData = getSelectedCustomMenuData(state);
+
+    saveOfflineDraft({
+      layers: rawLayers.map((l) => [...l.keymap]),
+      macros: [...expressions],
+      menuData: menuData ? ({...menuData} as Record<string, number[]>) : undefined,
+    });
+    return true;
+  };
+
+export const syncOfflineDraftToUsbDevice =
+  (targetPath?: string): AppThunk<Promise<boolean>> =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const realDevices = getConnectedRealDevices(state);
+    const targetDevice = targetPath
+      ? realDevices.find((d) => d.path === targetPath)
+      : realDevices[0];
+    if (!targetDevice) {
+      return false;
+    }
+
+    const draft = loadOfflineDraft();
+    dispatch(selectDevice(targetDevice));
+    await dispatch(loadKeycodesVersion(targetDevice));
+    await dispatch(saveRawKeymapToDevice(draft.layers, targetDevice, true));
+    await dispatch(saveMacros(targetDevice, draft.macros));
+
+    const commands = getCustomCommands(getState()) as Record<string, number[]>;
+    const api = new KeyboardAPI(targetDevice.path);
+    const channels = new Set<number>();
+    for (const [key, val] of Object.entries(draft.menuData)) {
+      const cmd = commands[key];
+      if (!cmd || !Array.isArray(val)) continue;
+      channels.add(cmd[0]);
+      await api.setCustomMenuValue(...cmd, ...val);
+    }
+    for (const channel of channels) {
+      await api.commitCustomMenu(channel);
+    }
+
+    await dispatch(updateV3MenuData(targetDevice));
+    await dispatch(loadDefinitionName(targetDevice));
+    await dispatch(loadFirmwareVersion(targetDevice));
+    dispatch(markDeviceReady(targetDevice.path));
+    return true;
+  };
+
 export const selectConnectedDeviceByPath =
   (path: string): AppThunk =>
   async (dispatch, getState) => {
+    if (isOfflineDevicePath(path)) {
+      await dispatch(activateOfflineStudio());
+      return;
+    }
     // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
     await dispatch(reloadConnectedDevices());
     const connectedDevice = getConnectedDevices(getState())[path];
@@ -240,22 +354,31 @@ export const reloadConnectedDevices =
       .filter((device) => !isAuthorizedDeviceConnected(device, newDefinitions))
       .forEach(tryForgetDevice);
 
+    const previousDevices = getConnectedDevices(getState());
+    const keepOffline = Boolean(previousDevices[OFFLINE_QK61_DEVICE_PATH]);
+    const mergedDevices: ConnectedDevices = keepOffline
+      ? {
+          ...connectedDevices,
+          [OFFLINE_QK61_DEVICE_PATH]: OFFLINE_QK61_DEVICE,
+        }
+      : connectedDevices;
+
     const validDevicesArr = Object.entries(connectedDevices);
     validDevicesArr.forEach(([path, d]) => {
       console.info('Setting connected device:', d.protocol, path, d);
     });
-    dispatch(updateConnectedDevices(connectedDevices));
+    dispatch(updateConnectedDevices(mergedDevices));
 
     // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
     // If we haven't chosen a selected device yet and there is a valid device, try that
     if (
-      (!selectedDevicePath || !connectedDevices[selectedDevicePath]) &&
+      (!selectedDevicePath || !mergedDevices[selectedDevicePath]) &&
       validDevicesArr.length > 0
     ) {
       const firstConnectedDevice = validDevicesArr[0][1];
 
       dispatch(selectConnectedDevice(firstConnectedDevice));
-    } else if (validDevicesArr.length === 0) {
+    } else if (validDevicesArr.length === 0 && !keepOffline) {
       dispatch(selectDevice(null));
       dispatch(setForceAuthorize(true));
     }
