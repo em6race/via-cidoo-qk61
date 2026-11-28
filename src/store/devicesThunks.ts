@@ -10,10 +10,8 @@ import {KeyboardAPI} from '../utils/keyboard-api';
 import type {AppThunk} from './index';
 import {
   reloadDefinitions,
-  loadLayoutOptions,
   updateDefinitions,
   getDefinitions,
-  loadStoredCustomDefinitions,
 } from './definitionsSlice';
 import {loadKeymapFromDevice, getSelectedRawLayers, saveKeymapSuccess, saveRawKeymapToDevice, setNumberOfLayers} from './keymapSlice';
 import {getExpressions, loadMacros, loadMacrosSuccess, saveMacros} from './macrosSlice';
@@ -186,7 +184,6 @@ const selectConnectedDevice =
       dispatch(selectDevice(connectedDevice));
       // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
       await dispatch(loadMacros(connectedDevice));
-      await dispatch(loadLayoutOptions());
 
       const {protocol} = connectedDevice;
       try {

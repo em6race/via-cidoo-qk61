@@ -80,8 +80,12 @@ const ToggleChip = styled.button<{$active?: boolean}>`
   cursor: pointer;
   transition: border-color 0.14s ease, background-color 0.14s ease;
 
-  &:hover {
+  &:hover:not(:disabled) {
     border-color: var(--color_accent);
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 `;
 
@@ -162,7 +166,17 @@ const COMMON_KEYS: {label: string; code: string}[] = [
   {label: 'Backspace', code: 'KC_BSPC'},
   {label: 'Delete', code: 'KC_DEL'},
   {label: 'Caps Lock', code: 'KC_CAPS'},
-  {label: 'Grave / ~', code: 'KC_GRV'},
+  {label: 'Grave (` / ~)', code: 'KC_GRV'},
+  {label: 'Minus (- / _)', code: 'KC_MINS'},
+  {label: 'Equal (= / +)', code: 'KC_EQL'},
+  {label: 'LBracket ([ / {)', code: 'KC_LBRC'},
+  {label: 'RBracket (] / })', code: 'KC_RBRC'},
+  {label: 'Backslash (\\ / |)', code: 'KC_BSLS'},
+  {label: 'Semicolon (; / :)', code: 'KC_SCLN'},
+  {label: 'Quote (\' / ")', code: 'KC_QUOT'},
+  {label: 'Comma (, / <)', code: 'KC_COMM'},
+  {label: 'Period (. / >)', code: 'KC_DOT'},
+  {label: 'Slash (/ / ?)', code: 'KC_SLSH'},
   {label: 'Up ↑', code: 'KC_UP'},
   {label: 'Down ↓', code: 'KC_DOWN'},
   {label: 'Left ←', code: 'KC_LEFT'},
@@ -173,6 +187,12 @@ const COMMON_KEYS: {label: string; code: string}[] = [
   {label: 'Page Down', code: 'KC_PGDN'},
   {label: 'Insert', code: 'KC_INS'},
   {label: 'Print Screen', code: 'KC_PSCR'},
+  {label: 'Mute', code: 'KC_MUTE'},
+  {label: 'Vol -', code: 'KC_VOLD'},
+  {label: 'Vol +', code: 'KC_VOLU'},
+  {label: 'Play / Pause', code: 'KC_MPLY'},
+  {label: 'Prev Track', code: 'KC_MPRV'},
+  {label: 'Next Track', code: 'KC_MNXT'},
   ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((ch) => ({
     label: ch,
     code: `KC_${ch}`,
@@ -219,6 +239,17 @@ const MOD_BITS: Record<string, number> = {
   gui: 0x0800,
 };
 
+const PURE_MODIFIER_CODES = new Set([
+  'ControlLeft',
+  'ControlRight',
+  'ShiftLeft',
+  'ShiftRight',
+  'AltLeft',
+  'AltRight',
+  'MetaLeft',
+  'MetaRight',
+]);
+
 function buildModComboString(
   mods: {ctrl: boolean; shift: boolean; alt: boolean; gui: boolean},
   keyCode: string,
@@ -241,18 +272,7 @@ export function eventToQmkByte(
   const baseByte = basicKeyToByte[mapped];
   if (baseByte === undefined) return null;
 
-  const isModifierKey = [
-    'KC_LCTL',
-    'KC_RCTL',
-    'KC_LSFT',
-    'KC_RSFT',
-    'KC_LALT',
-    'KC_RALT',
-    'KC_LGUI',
-    'KC_RGUI',
-  ].includes(mapped);
-
-  if (isModifierKey) {
+  if (PURE_MODIFIER_CODES.has(evt.code)) {
     return {byte: baseByte, label: mapped};
   }
 
@@ -285,13 +305,67 @@ export function eventToQmkByte(
   };
 }
 
+export function usePhysicalKeyCapture(
+  active: boolean,
+  basicKeyToByte: Record<string, number>,
+  onCapture: (result: {byte: number; label: string}) => void,
+  onStop: () => void,
+) {
+  const dispatch = useAppDispatch();
+
+  useEffect(() => {
+    if (!active) return;
+    dispatch(disableGlobalHotKeys());
+
+    let pendingModEvent: KeyboardEvent | null = null;
+
+    const handleKeyDown = (evt: KeyboardEvent) => {
+      evt.preventDefault();
+      evt.stopPropagation();
+
+      if (PURE_MODIFIER_CODES.has(evt.code)) {
+        pendingModEvent = evt;
+        return;
+      }
+
+      pendingModEvent = null;
+      const result = eventToQmkByte(evt, basicKeyToByte);
+      if (result) {
+        onCapture(result);
+      }
+      onStop();
+    };
+
+    const handleKeyUp = (evt: KeyboardEvent) => {
+      if (!pendingModEvent || evt.code !== pendingModEvent.code) {
+        return;
+      }
+      evt.preventDefault();
+      evt.stopPropagation();
+      const result = eventToQmkByte(pendingModEvent, basicKeyToByte);
+      pendingModEvent = null;
+      if (result) {
+        onCapture(result);
+      }
+      onStop();
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('keyup', handleKeyUp, true);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('keyup', handleKeyUp, true);
+      dispatch(enableGlobalHotKeys());
+    };
+  }, [active, basicKeyToByte, dispatch, onCapture, onStop]);
+}
+
 export const CustomKeyBuilder: React.FC<{
   basicKeyToByte: Record<string, number>;
   selectedKey: number | null;
   onAssignByte: (byte: number) => void;
 }> = ({basicKeyToByte, selectedKey, onAssignByte}) => {
   const {i18n} = useTranslation();
-  const dispatch = useAppDispatch();
   const layerNames = useAppSelector(getLayerNames);
   const uk = i18n.language?.startsWith('uk');
 
@@ -314,45 +388,17 @@ export const CustomKeyBuilder: React.FC<{
 
   const hasSelection = selectedKey !== null;
 
-  useEffect(() => {
-    if (!capturing) return;
-    dispatch(disableGlobalHotKeys());
-
-    const handleKeyDown = (evt: KeyboardEvent) => {
-      evt.preventDefault();
-      evt.stopPropagation();
-
-      // Let user press a non-modifier key to complete combo, or Escape alone
-      const isPureMod = [
-        'ControlLeft',
-        'ControlRight',
-        'ShiftLeft',
-        'ShiftRight',
-        'AltLeft',
-        'AltRight',
-        'MetaLeft',
-        'MetaRight',
-      ].includes(evt.code);
-      if (isPureMod) {
-        return;
+  usePhysicalKeyCapture(
+    capturing,
+    basicKeyToByte,
+    (result) => {
+      setCapturedLabel(result.label);
+      if (hasSelection) {
+        onAssignByte(result.byte);
       }
-
-      const result = eventToQmkByte(evt, basicKeyToByte);
-      if (result) {
-        setCapturedLabel(result.label);
-        if (hasSelection) {
-          onAssignByte(result.byte);
-        }
-      }
-      setCapturing(false);
-    };
-
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown, true);
-      dispatch(enableGlobalHotKeys());
-    };
-  }, [capturing, basicKeyToByte, dispatch, hasSelection, onAssignByte]);
+    },
+    () => setCapturing(false),
+  );
 
   const comboPreview = useMemo(
     () => buildModComboString(mods, comboKey),
@@ -406,8 +452,8 @@ export const CustomKeyBuilder: React.FC<{
         </CardHeader>
         <CardHint>
           {uk
-            ? 'Оберіть клавішу на макеті вище, натисніть «Захопити клавішу» і просто натисніть потрібну клавішу або комбінацію (наприклад Ctrl+Shift+T) на своїй клавіатурі.'
-            : 'Select a key above, click Capture Key, then press any key or shortcut (like Ctrl+Shift+T) on your keyboard to bind it.'}
+            ? 'Оберіть клавішу на макеті вище, натисніть «Захопити клавішу» і просто натисніть будь-яку клавішу (зокрема Ctrl/Shift/Alt) або комбінацію (наприклад Ctrl+Shift+T).'
+            : 'Select a key above, click Capture Key, then press any key (including standalone modifiers) or shortcut (like Ctrl+Shift+T) on your keyboard.'}
         </CardHint>
         <Row>
           <ToggleChip

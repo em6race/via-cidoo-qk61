@@ -18,10 +18,7 @@ import {
   saveRawKeymapToDevice,
 } from 'src/store/keymapSlice';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
-import {
-  getSelectedConnectedDevice,
-  getSelectedKeyboardAPI,
-} from 'src/store/devicesSlice';
+import {getSelectedConnectedDevice} from 'src/store/devicesSlice';
 import {getExpressions, saveMacros} from 'src/store/macrosSlice';
 import {useTranslation} from 'react-i18next';
 import {getSelectedDefinitionName} from 'src/store/definitionNameSlice';
@@ -31,7 +28,6 @@ type ViaSaveFile = {
   vendorProductId: number;
   layers: string[][];
   macros?: string[];
-  encoders?: [string, string][][];
 };
 
 const isViaSaveFile = (obj: any): obj is ViaSaveFile =>
@@ -55,13 +51,11 @@ export const Pane: FC = () => {
   const selectedDefinition = useAppSelector(getSelectedDefinition);
   const selectedDefinitionName = useAppSelector(getSelectedDefinitionName);
   const selectedDevice = useAppSelector(getSelectedConnectedDevice);
-  const api = useAppSelector(getSelectedKeyboardAPI);
   const rawLayers = useAppSelector(getSelectedRawLayers);
   const macros = useAppSelector((state) => state.macros);
   const expressions = useAppSelector(getExpressions);
   const {basicKeyToByte, byteToKey} = useAppSelector(getBasicKeyToByte);
 
-  // TODO: improve typing so we can remove this
   if (!selectedDefinition || !selectedDevice) {
     return null;
   }
@@ -69,95 +63,49 @@ export const Pane: FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const getEncoderValues = async () => {
-    if (!api) {
-      return [];
-    }
-    const {layouts} = selectedDefinition;
-    const {keys, optionKeys} = layouts;
-    const encoders = [
-      ...keys,
-      ...Object.values(optionKeys)
-        .flatMap((a) => Object.values(a))
-        .flat(),
-    ]
-      .filter((a) => 'ei' in a)
-      .map((a) => a.ei as number);
-    if (encoders.length > 0) {
-      const maxEncoder = Math.max(...encoders) + 1;
-      const numberOfLayers = rawLayers.length;
-      const encoderValues = await Promise.all(
-        Array(maxEncoder)
-          .fill(0)
-          .map((_, i) =>
-            Promise.all(
-              Array(numberOfLayers)
-                .fill(0)
-                .map((_, j) =>
-                  Promise.all([
-                    api.getEncoderValue(j, i, false),
-                    api.getEncoderValue(j, i, true),
-                  ]).then(
-                    (a) =>
-                      a.map(
-                        (keyByte) =>
-                          getCodeForByte(keyByte, basicKeyToByte, byteToKey) ||
-                          '',
-                      ) as [string, string],
-                  ),
-                ),
-            ),
-          ),
-      );
-      return encoderValues;
-    } else {
-      return [];
-    }
-  };
-
   const saveLayout = async () => {
     const {vendorProductId} = selectedDefinition;
-    const name = selectedDefinitionName;
-    const suggestedName =
-      name.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase() + '.layout.json';
-    try {
-      const handle = await window.showSaveFilePicker({
-        suggestedName,
-      });
-      const encoderValues = await getEncoderValues();
-      const saveFile: ViaSaveFile = {
-        name,
-        vendorProductId,
-        macros: [...expressions],
-        layers: rawLayers.map(
-          (layer: {keymap: number[]}) =>
-            layer.keymap.map(
-              (keyByte: number) =>
-                getCodeForByte(keyByte, basicKeyToByte, byteToKey) || '',
-            ), // TODO: should empty string be empty keycode instead?
+    const name = selectedDefinitionName || 'CIDOO QK61 V2';
+    const suggestedName = 'cidoo_qk61_v2.layout.json';
+    const saveFile: ViaSaveFile = {
+      name,
+      vendorProductId,
+      macros: [...expressions],
+      layers: rawLayers.map((layer: {keymap: number[]}) =>
+        layer.keymap.map(
+          (keyByte: number) =>
+            getCodeForByte(keyByte, basicKeyToByte, byteToKey) || '',
         ),
-        encoders: encoderValues,
-      };
+      ),
+    };
 
-      const content = stringify(saveFile);
-      const blob = new Blob([content], {type: 'application/json'});
-      const writable = await handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
+    const content = stringify(saveFile);
+    const blob = new Blob([content], {type: 'application/json'});
+
+    try {
+      if (typeof window.showSaveFilePicker === 'function') {
+        const handle = await window.showSaveFilePicker({suggestedName});
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        setSuccessMessage(t('Saved layout!'));
+        return;
+      }
     } catch (err) {
-      console.log('User cancelled save file request');
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
     }
 
-    /*
     const url = URL.createObjectURL(blob);
-
     const link = document.createElement('a');
     link.href = url;
-    link.download = defaultFilename;
-
+    link.download = suggestedName;
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     URL.revokeObjectURL(url);
-*/
+    setSuccessMessage(t('Saved layout!'));
   };
 
   const loadLayout = ([file]: Blob[]) => {
@@ -169,87 +117,59 @@ export const Pane: FC = () => {
     reader.onerror = () => setErrorMessage(t('Failed to read file.'));
 
     reader.onload = async () => {
-      const saveFile = JSON.parse((reader as any).result.toString());
-      if (!isViaSaveFile(saveFile)) {
-        setErrorMessage(t('Could not load file: invalid data.'));
-        return;
-      }
+      try {
+        const saveFile = JSON.parse((reader as any).result.toString());
+        if (!isViaSaveFile(saveFile)) {
+          setErrorMessage(t('Could not load file: invalid data.'));
+          return;
+        }
 
-      if (saveFile.vendorProductId !== selectedDefinition.vendorProductId) {
-        setErrorMessage(
-          t(
-            'Could not import layout. This file was created for a different keyboard: {{name}}',
-            {name: saveFile.name},
-          ),
-        );
-        return;
-      }
-
-      if (
-        saveFile.layers.findIndex(
-          (layer, idx) => layer.length !== rawLayers[idx].keymap.length,
-        ) > -1
-      ) {
-        setErrorMessage(
-          t(
-            'Could not import layout: incorrect number of keys in one or more layers.',
-          ),
-        );
-        return;
-      }
-
-      if (macros.isFeatureSupported && saveFile.macros) {
-        if (saveFile.macros.length !== expressions.length) {
+        if (saveFile.vendorProductId !== selectedDefinition.vendorProductId) {
           setErrorMessage(
-            t('Could not import layout: incorrect number of macros.'),
+            t(
+              'Could not import layout. This file was created for a different keyboard: {{name}}',
+              {name: saveFile.name},
+            ),
           );
           return;
         }
 
-        dispatch(saveMacros(selectedDevice, saveFile.macros));
-      }
-
-      const keymap: number[][] = saveFile.layers.map((layer) =>
-        layer.map((key) =>
-          getByteForCode(`${deprecatedKeycodes[key] ?? key}`, basicKeyToByte),
-        ),
-      );
-
-      // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
-      await dispatch(saveRawKeymapToDevice(keymap, selectedDevice));
-
-      if (api && saveFile.encoders) {
-        await Promise.all(
-          saveFile.encoders.map((encoder, id) =>
-            Promise.all(
-              encoder.map((layer, layerId) =>
-                Promise.all([
-                  api.setEncoderValue(
-                    layerId,
-                    id,
-                    false,
-                    getByteForCode(
-                      `${deprecatedKeycodes[layer[0]] ?? layer[0]}`,
-                      basicKeyToByte,
-                    ),
-                  ),
-                  api.setEncoderValue(
-                    layerId,
-                    id,
-                    true,
-                    getByteForCode(
-                      `${deprecatedKeycodes[layer[1]] ?? layer[1]}`,
-                      basicKeyToByte,
-                    ),
-                  ),
-                ]),
-              ),
+        if (
+          saveFile.layers.findIndex(
+            (layer, idx) =>
+              !rawLayers[idx] || layer.length !== rawLayers[idx].keymap.length,
+          ) > -1
+        ) {
+          setErrorMessage(
+            t(
+              'Could not import layout: incorrect number of keys in one or more layers.',
             ),
+          );
+          return;
+        }
+
+        if (macros.isFeatureSupported && saveFile.macros) {
+          if (saveFile.macros.length !== expressions.length) {
+            setErrorMessage(
+              t('Could not import layout: incorrect number of macros.'),
+            );
+            return;
+          }
+
+          dispatch(saveMacros(selectedDevice, saveFile.macros));
+        }
+
+        const keymap: number[][] = saveFile.layers.map((layer) =>
+          layer.map((key) =>
+            getByteForCode(`${deprecatedKeycodes[key] ?? key}`, basicKeyToByte),
           ),
         );
-      }
 
-      setSuccessMessage(t('Successfully updated layout!'));
+        await dispatch(saveRawKeymapToDevice(keymap, selectedDevice));
+        setSuccessMessage(t('Successfully updated layout!'));
+      } catch {
+        setErrorMessage(t('Could not load file: invalid data.'));
+      }
     };
 
     reader.readAsBinaryString(file);

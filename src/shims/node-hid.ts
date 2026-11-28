@@ -32,18 +32,6 @@ const filterHIDDevices = (devices: HIDDevice[]) =>
       ),
   );
 
-export const QMK_CONSOLE_FILTER = {
-  usagePage: 0xff31,
-  usage: 0x74,
-};
-
-export const isQMKConsoleDevice = (device: HIDDevice) =>
-  device.collections?.some(
-    (collection) =>
-      collection.usage === QMK_CONSOLE_FILTER.usage &&
-      collection.usagePage === QMK_CONSOLE_FILTER.usagePage,
-  ) ?? false;
-
 const getVIAPathIdentifier = () =>
   (self.crypto && self.crypto.randomUUID && self.crypto.randomUUID()) ||
   `via-path:${Math.random()}`;

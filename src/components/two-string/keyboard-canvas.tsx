@@ -12,7 +12,6 @@ import {
 } from 'src/types/keyboard-rendering';
 import {Case} from './case';
 import {KeyGroup} from './key-group';
-import {MatrixLines} from './matrix-lines';
 export const KeyboardCanvas: React.FC<KeyboardCanvasProps<React.MouseEvent>> = (
   props,
 ) => {
@@ -66,7 +65,6 @@ const KeyboardCanvasContent: React.FC<
     definition,
     pressedKeys,
     mode,
-    showMatrix,
     selectable,
     width,
     height,
@@ -91,15 +89,6 @@ const KeyboardCanvasContent: React.FC<
         definition={definition}
         pressedKeys={pressedKeys}
       />
-      {showMatrix && (
-        <MatrixLines
-          keys={keys}
-          rows={definition.matrix.rows}
-          cols={definition.matrix.cols}
-          width={width}
-          height={height}
-        />
-      )}
     </KeyboardGroup>
   );
 }, shallowEqual);

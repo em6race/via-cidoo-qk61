@@ -354,6 +354,97 @@ export function getMacroKeycodeIndex(
   return byte - basicKeyToByte._QK_MACRO;
 }
 
+const COMPACT_MOD_MAP: Record<string, string> = {
+  LCTL: 'C',
+  C: 'C',
+  RCTL: 'RC',
+  LSFT: 'S',
+  S: 'S',
+  RSFT: 'RS',
+  LALT: 'A',
+  A: 'A',
+  RALT: 'RA',
+  ALGR: 'RA',
+  LGUI: 'G',
+  LCMD: 'G',
+  LWIN: 'G',
+  G: 'G',
+  RGUI: 'RG',
+  RCMD: 'RG',
+  RWIN: 'RG',
+  SCMD: 'S+G',
+  SWIN: 'S+G',
+  SGUI: 'S+G',
+  LSG: 'S+G',
+  LAG: 'A+G',
+  RSG: 'RS+G',
+  RAG: 'RA+G',
+  LCA: 'C+A',
+  LSA: 'S+A',
+  SAGR: 'RS+A',
+  RSA: 'RS+A',
+  RCS: 'RC+S',
+  LCAG: 'C+A+G',
+  MEH: 'MEH',
+  HYPR: 'HYPR',
+  MOD_LCTL: 'CTL',
+  MOD_LSFT: 'SFT',
+  MOD_LALT: 'ALT',
+  MOD_LGUI: 'WIN',
+  MOD_RCTL: 'RCTL',
+  MOD_RSFT: 'RSFT',
+  MOD_RALT: 'RALT',
+  MOD_RGUI: 'RWIN',
+  MOD_MEH: 'MEH',
+  MOD_HYPR: 'HYPR',
+};
+
+function shortenBaseKeyForLegend(code: string): string {
+  const entry = keycodesList.find((k) => k.code === code.trim());
+  if (entry) {
+    const label = entry.shortName || entry.name;
+    if (!label.includes('\n') && label.length <= 5) {
+      return label;
+    }
+  }
+  return code
+    .trim()
+    .replace(/^KC_/, '')
+    .replace(/_/g, ' ')
+    .slice(0, 5);
+}
+
+function formatAdvancedKeycapLegend(keycode: string): string | null {
+  const ltMatch = keycode.match(/^LT\(\s*(\d+)\s*,\s*([^)]+)\s*\)$/);
+  if (ltMatch) {
+    return `L${ltMatch[1]}\n${shortenBaseKeyForLegend(ltMatch[2])}`;
+  }
+
+  const mtMatch = keycode.match(/^MT\(\s*([^,]+)\s*,\s*([^)]+)\s*\)$/);
+  if (mtMatch) {
+    const modLabel = mtMatch[1]
+      .split('|')
+      .map((part) => COMPACT_MOD_MAP[part.trim()] || part.trim())
+      .join('+');
+    return `${modLabel}\n${shortenBaseKeyForLegend(mtMatch[2])}`;
+  }
+
+  // Nested modifier combos like LCTL(LSFT(KC_T)) or C(S(KC_T))
+  if (keycode.includes('(') && keycode.endsWith(')')) {
+    const parts = keycode.split(/\(|\)/).filter(Boolean);
+    if (parts.length >= 2) {
+      const baseCode = parts[parts.length - 1];
+      const modTokens = parts.slice(0, -1);
+      if (modTokens.every((m) => m in COMPACT_MOD_MAP)) {
+        const modStr = modTokens.map((m) => COMPACT_MOD_MAP[m]).join('+');
+        return `${modStr}\n${shortenBaseKeyForLegend(baseCode)}`;
+      }
+    }
+  }
+
+  return null;
+}
+
 export function getLabelForByte(
   byte: number,
   size = 100,
@@ -371,6 +462,9 @@ export function getLabelForByte(
   }
   const basicKeycode = keycodesList.find(({code}) => code === keycode);
   if (!basicKeycode) {
+    if (keycode && size <= 150) {
+      return formatAdvancedKeycapLegend(keycode) || keycode;
+    }
     return keycode;
   }
   return getShortNameForKeycode(basicKeycode, size);

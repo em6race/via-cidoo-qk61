@@ -310,6 +310,45 @@ export const updateKey =
     dispatch(setKey({keymapIndex, value, devicePath: path}));
   };
 
+export const swapKeys =
+  (firstKeyIndex: number, secondKeyIndex: number): AppThunk =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const keys = getSelectedKeyDefinitions(state);
+    const connectedDevice = getSelectedConnectedDevice(state);
+    const selectedDefinition = getSelectedDefinition(state);
+    const rawLayers = getSelectedRawLayers(state);
+    const selectedLayerIndex = getSelectedLayerIndex(state);
+    if (
+      !connectedDevice ||
+      !keys ||
+      !selectedDefinition ||
+      !rawLayers[selectedLayerIndex] ||
+      firstKeyIndex === secondKeyIndex
+    ) {
+      return;
+    }
+
+    const firstKey = keys[firstKeyIndex];
+    const secondKey = keys[secondKeyIndex];
+    if (!firstKey || !secondKey) return;
+
+    const {cols} = selectedDefinition.matrix;
+    const firstMatrixIdx = firstKey.row * cols + firstKey.col;
+    const secondMatrixIdx = secondKey.row * cols + secondKey.col;
+
+    const nextLayer = [...rawLayers[selectedLayerIndex].keymap];
+    const firstVal = nextLayer[firstMatrixIdx];
+    const secondVal = nextLayer[secondMatrixIdx];
+    nextLayer[firstMatrixIdx] = secondVal;
+    nextLayer[secondMatrixIdx] = firstVal;
+
+    const nextKeymap = rawLayers.map((layer, idx) =>
+      idx === selectedLayerIndex ? nextLayer : [...layer.keymap],
+    );
+    await dispatch(saveRawKeymapToDevice(nextKeymap, connectedDevice, true));
+  };
+
 export const undoKeymap = (): AppThunk => async (dispatch, getState) => {
   const state = getState();
   const connectedDevice = getSelectedConnectedDevice(state);

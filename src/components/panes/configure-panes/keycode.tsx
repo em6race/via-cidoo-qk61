@@ -5,8 +5,9 @@ import {KeycodeModal} from '../../inputs/custom-keycode-modal';
 import {title, component} from '../../icons/keyboard';
 import {
   CustomKeyBuilder,
-  eventToQmkByte,
+  usePhysicalKeyCapture,
 } from './custom-key-builder';
+import {anyKeycodeToString} from 'src/utils/advanced-keys';
 import {
   keycodeInMaster,
   getByteForCode,
@@ -30,6 +31,7 @@ import {getSelectedConnectedDevice} from 'src/store/devicesSlice';
 import {
   getSelectedKey,
   getSelectedKeymap,
+  swapKeys,
   updateKey as updateKeyAction,
   updateSelectedKey,
 } from 'src/store/keymapSlice';
@@ -222,6 +224,18 @@ const QuickActionBtn = styled.button<{$active?: boolean}>`
   }
 `;
 
+const CurrentKeyBadge = styled.span`
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg_outside-accent);
+  border: 1px solid var(--border_color_cell);
+  color: var(--color_accent);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+`;
+
 const EmptySearch = styled.div`
   padding: 24px 8px;
   font-size: 14px;
@@ -255,7 +269,8 @@ export const Pane: FC = () => {
 };
 
 export const KeycodePane: FC = () => {
-  const {t} = useTranslation();
+  const {t, i18n} = useTranslation();
+  const uk = i18n.language?.startsWith('uk');
   const dispatch = useAppDispatch();
   const macros = useAppSelector((state: any) => state.macros);
   const selectedDefinition = useAppSelector(getSelectedDefinition);
@@ -264,7 +279,7 @@ export const KeycodePane: FC = () => {
   const selectedKey = useAppSelector(getSelectedKey);
   const disableFastRemap = useAppSelector(getDisableFastRemap);
   const selectedKeyDefinitions = useAppSelector(getSelectedKeyDefinitions);
-  const {basicKeyToByte} = useAppSelector(getBasicKeyToByte);
+  const {basicKeyToByte, byteToKey} = useAppSelector(getBasicKeyToByte);
   const macroCount = useAppSelector(getMacroCount);
   const macroMetaMap = useAppSelector(getMacroMetaMap);
   const hostKeyboardLayout = useAppSelector(getHostKeyboardLayout);
@@ -293,6 +308,7 @@ export const KeycodePane: FC = () => {
   const [mouseOverDesc, setMouseOverDesc] = useState<string | null>(null);
   const [showKeyTextInputModal, setShowKeyTextInputModal] = useState(false);
   const [copiedByte, setCopiedByte] = useState<number | null>(null);
+  const [swapSourceIndex, setSwapSourceIndex] = useState<number | null>(null);
   const [isQuickCapturing, setIsQuickCapturing] = useState(false);
 
   const getEnabledMenusV3 = (definition: VIADefinitionV3): IKeycodeMenu[] => {
@@ -316,25 +332,11 @@ export const KeycodePane: FC = () => {
     return getEnabledMenusV3(selectedDefinition);
   }, [selectedDefinition, KeycodeCategories]);
 
-  useEffect(() => {
-    if (!isQuickCapturing) return;
-    dispatch(disableGlobalHotKeys());
-    const onKeyDown = (evt: KeyboardEvent) => {
-      evt.preventDefault();
-      evt.stopPropagation();
-      const pureMods = [
-        'ControlLeft',
-        'ControlRight',
-        'ShiftLeft',
-        'ShiftRight',
-        'AltLeft',
-        'AltRight',
-        'MetaLeft',
-        'MetaRight',
-      ];
-      if (pureMods.includes(evt.code)) return;
-      const result = eventToQmkByte(evt, basicKeyToByte);
-      if (result && selectedKey !== null) {
+  usePhysicalKeyCapture(
+    isQuickCapturing,
+    basicKeyToByte,
+    (result) => {
+      if (selectedKey !== null) {
         dispatch(updateKeyAction(selectedKey, result.byte));
         dispatch(
           updateSelectedKey(
@@ -344,21 +346,23 @@ export const KeycodePane: FC = () => {
           ),
         );
       }
-      setIsQuickCapturing(false);
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-      dispatch(enableGlobalHotKeys());
-    };
-  }, [
-    isQuickCapturing,
-    basicKeyToByte,
-    selectedKey,
-    disableFastRemap,
-    selectedKeyDefinitions,
-    dispatch,
-  ]);
+    },
+    () => setIsQuickCapturing(false),
+  );
+
+  useEffect(() => {
+    if (
+      swapSourceIndex !== null &&
+      selectedKey !== null &&
+      selectedKey !== swapSourceIndex
+    ) {
+      const targetIndex = selectedKey;
+      const sourceIndex = swapSourceIndex;
+      setSwapSourceIndex(null);
+      dispatch(swapKeys(sourceIndex, targetIndex));
+      dispatch(updateSelectedKey(targetIndex));
+    }
+  }, [selectedKey, swapSourceIndex, dispatch]);
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
 
@@ -595,14 +599,62 @@ export const KeycodePane: FC = () => {
             )}
           </SearchInputWrapper>
           <ToolbarActions>
+            {selectedKey !== null && (
+              <CurrentKeyBadge
+                title={
+                  uk
+                    ? 'Поточний QMK-код вибраної клавіші'
+                    : 'Current QMK binding for selected key'
+                }
+              >
+                {anyKeycodeToString(
+                  matrixKeycodes[selectedKey],
+                  basicKeyToByte,
+                  byteToKey,
+                ) || `0x${matrixKeycodes[selectedKey].toString(16).toUpperCase()}`}
+              </CurrentKeyBadge>
+            )}
             <QuickActionBtn
               type="button"
               $active={isQuickCapturing}
               disabled={selectedKey === null}
               onClick={() => setIsQuickCapturing((v) => !v)}
-              title="Press any key or shortcut on your keyboard to bind it"
+              title={
+                uk
+                  ? 'Натисніть клавішу або комбінацію на фізичній клавіатурі'
+                  : 'Press any key or shortcut on your keyboard to bind it'
+              }
             >
-              {isQuickCapturing ? 'Press key...' : 'Capture'}
+              {isQuickCapturing
+                ? uk
+                  ? 'Натисніть...'
+                  : 'Press key...'
+                : uk
+                  ? 'Захопити'
+                  : 'Capture'}
+            </QuickActionBtn>
+            <QuickActionBtn
+              type="button"
+              $active={swapSourceIndex !== null}
+              disabled={selectedKey === null}
+              onClick={() =>
+                setSwapSourceIndex((prev) =>
+                  prev !== null ? null : selectedKey,
+                )
+              }
+              title={
+                uk
+                  ? 'Натисніть, а потім оберіть другу клавішу для обміну місцями'
+                  : 'Click then select another key to swap their bindings'
+              }
+            >
+              {swapSourceIndex !== null
+                ? uk
+                  ? 'Оберіть 2-гу...'
+                  : 'Pick 2nd...'
+                : uk
+                  ? 'Обміняти'
+                  : 'Swap'}
             </QuickActionBtn>
             <QuickActionBtn
               type="button"
@@ -612,9 +664,9 @@ export const KeycodePane: FC = () => {
                   setCopiedByte(matrixKeycodes[selectedKey]);
                 }
               }}
-              title="Copy selected key binding"
+              title={uk ? 'Скопіювати призначення клавіші' : 'Copy selected key binding'}
             >
-              Copy
+              {uk ? 'Копіювати' : 'Copy'}
             </QuickActionBtn>
             <QuickActionBtn
               type="button"
@@ -624,15 +676,19 @@ export const KeycodePane: FC = () => {
                   updateKey(copiedByte);
                 }
               }}
-              title="Paste copied key binding onto selected key"
+              title={uk ? 'Вставити скопійоване призначення' : 'Paste copied key binding'}
             >
-              Paste
+              {uk ? 'Вставити' : 'Paste'}
             </QuickActionBtn>
             <QuickActionBtn
               type="button"
               disabled={selectedKey === null}
               onClick={() => handleClick('KC_TRNS')}
-              title="Set selected key to Transparent (fall through to lower layer)"
+              title={
+                uk
+                  ? 'Прозора клавіша (передає натискання на нижчий шар)'
+                  : 'Transparent key (fall through to lower layer)'
+              }
             >
               ▽
             </QuickActionBtn>
@@ -640,15 +696,19 @@ export const KeycodePane: FC = () => {
               type="button"
               disabled={selectedKey === null}
               onClick={() => handleClick('KC_NO')}
-              title="Disable selected key (KC_NO)"
+              title={uk ? 'Вимкнути клавішу (KC_NO)' : 'Disable selected key (KC_NO)'}
             >
-              Clear
+              {uk ? 'Очистити' : 'Clear'}
             </QuickActionBtn>
             <QuickActionBtn
               type="button"
               disabled={selectedKey === null}
               onClick={() => setShowKeyTextInputModal(true)}
-              title="Enter any raw QMK keycode or 0xHEX code"
+              title={
+                uk
+                  ? 'Ввести будь-який QMK-код або 0xHEX'
+                  : 'Enter any raw QMK keycode or 0xHEX code'
+              }
             >
               Any (QMK)
             </QuickActionBtn>

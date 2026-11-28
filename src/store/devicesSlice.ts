@@ -94,17 +94,6 @@ const deviceSlice = createSlice({
     updateSupportedIds: (state, action: PayloadAction<VendorProductIdMap>) => {
       state.supportedIds = action.payload;
     },
-    ensureSupportedIds: (
-      state,
-      action: PayloadAction<{productIds: number[]; version: DefinitionVersion}>,
-    ) => {
-      const {productIds, version} = action.payload;
-      productIds.forEach((productId) => {
-        state.supportedIds[productId] = state.supportedIds[productId] ?? {};
-        // Side effect
-        state.supportedIds[productId][version] = true;
-      });
-    },
   },
 });
 
@@ -118,7 +107,6 @@ export const {
   updateInvalidProtocolDevices,
   dismissInvalidProtocolDevice,
   updateSupportedIds,
-  ensureSupportedIds,
   setForceAuthorize,
 } = deviceSlice.actions;
 
@@ -142,9 +130,6 @@ export const getInvalidProtocolDeviceWarning = createSelector(
 );
 export const getSelectedDevicePath = (state: RootState) =>
   state.devices.selectedDevicePath;
-export const getIsSelectedDeviceReady = (state: RootState) =>
-  state.devices.selectedDevicePath !== null &&
-  state.devices.readyDevicePath === state.devices.selectedDevicePath;
 export const getSupportedIds = (state: RootState) => state.devices.supportedIds;
 export const getConnectedRealDevices = createSelector(
   getConnectedDevices,

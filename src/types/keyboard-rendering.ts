@@ -29,7 +29,6 @@ export type KeyboardCanvasContentProps<T> = {
   definition: VIADefinitionV2 | VIADefinitionV3;
   pressedKeys?: TestKeyState[];
   mode: DisplayMode;
-  showMatrix?: boolean;
   selectedKey?: number;
   keyColors?: number[][];
   onKeycapPointerDown?: (e: T, idx: number) => void;

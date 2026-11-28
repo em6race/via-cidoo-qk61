@@ -13,7 +13,6 @@ import {
 import {Case} from './case';
 import {KeyGroup} from './key-group';
 import {DisplayMode} from 'src/types/keyboard-rendering';
-import {MatrixLines} from './matrix-lines';
 import {a, SpringValue, useSpring} from '@react-spring/three';
 
 export const KeyboardCanvas: React.FC<
@@ -88,7 +87,6 @@ const KeyboardCanvasContent: React.FC<
     definition,
     pressedKeys,
     mode,
-    showMatrix,
     selectable,
     width,
     height,
@@ -118,15 +116,6 @@ const KeyboardCanvasContent: React.FC<
           definition={definition}
           pressedKeys={pressedKeys}
         />
-        {showMatrix && (
-          <MatrixLines
-            keys={keys}
-            rows={definition.matrix.rows}
-            cols={definition.matrix.cols}
-            width={width}
-            height={height}
-          />
-        )}
       </PresentationControls>
     </a.group>
   );

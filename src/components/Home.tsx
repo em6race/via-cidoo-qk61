@@ -168,9 +168,9 @@ export const Home: React.FC<HomeProps> = (props) => {
           }}
         >
           {t(
-            "VIA can see {{deviceName}} through WebHID.\nVID: {{vid}} | PID: {{pid}}\n\n{{deviceName}} does not seem to respond like a VIA-enabled keyboard.\n\nIf {{deviceName}} should support VIA, make sure it is running VIA-compatible firmware.\nIf it is, authorization and/or initialization procedures may have failed—unplug the keyboard, reconnect it, and try again.\nIf the problem persists, please contact your keyboard's manufacturer or vendor for assistance.",
+            'Detected {{deviceName}} (VID: {{vid}} | PID: {{pid}}), but it did not respond to the CIDOO QK61 V2 VIA protocol.\n\nMake sure the keyboard switch is set to Wired USB (middle) or 2.4G (right), reconnect the cable, and try again.',
             {
-              deviceName: invalidProtocolDevice.productName || t('this device'),
+              deviceName: invalidProtocolDevice.productName || 'CIDOO QK61 V2',
               vid: formatNumberAsHex(invalidProtocolDevice.vendorId, 4),
               pid: formatNumberAsHex(invalidProtocolDevice.productId, 4),
             },
@@ -188,12 +188,10 @@ export const Home: React.FC<HomeProps> = (props) => {
           }}
         >
           {t(
-            "VIA could not find a {{definitionVersion}} definition for {{deviceName}}.\nVID: {{vid}} | PID: {{pid}}\n\nThis means that:\n- this keyboard is not officially supported through the remote definition database\n- the definition file of the keyboard has not been sideloaded through the Design tab\n\nPlease contact your keyboard's manufacturer or vendor to add it to the database, or upload the JSON definition provided by your keyboard's manufacturer or vendor in the Design tab.",
+            'This app is built exclusively for CIDOO QK61 V2 (0x36B0:0x3035).\nConnected device {{deviceName}} (VID: {{vid}} | PID: {{pid}}) is not supported.',
             {
-              definitionVersion:
-                unresolvedDefinitionDevice.requiredDefinitionVersion.toUpperCase(),
               deviceName:
-                unresolvedDefinitionDevice.productName || t('this keyboard'),
+                unresolvedDefinitionDevice.productName || t('this device'),
               vid: formatNumberAsHex(unresolvedDefinitionDevice.vendorId, 4),
               pid: formatNumberAsHex(unresolvedDefinitionDevice.productId, 4),
             },

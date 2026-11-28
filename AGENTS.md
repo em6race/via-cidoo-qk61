@@ -3,7 +3,9 @@
 This repository is a customized VIA keyboard configurator tailored specifically for the **CIDOO QK61 V2** (`VID: 0x36B0`, `PID: 0x3035`, `VPID: 917516341`).
 
 ## Architecture & Tailored Features
-- **Built-in Keyboard Definition**: `src/config/cidoo-qk61-v2.raw.json` and `src/config/cidoo-qk61-v2.ts` bundle the official VIA V3 definition directly into the app (`device-store.ts`, `definitionsSlice.ts`, `devicesSlice.ts`). Do not remove this built-in registration; `public/definitions` is gitignored and regenerated locally.
+- **Exclusive Device Scope**: This app is exclusively for **CIDOO QK61 V2** (`0x36B0:0x3035`, `VPID 917516341`). Do not re-add generic multi-keyboard definitions (`public/definitions` / `via-keyboards`), `Design`, `Debug`, `HID Console`, or V2/encoder panes.
+- **Built-in Keyboard Definition**: `src/config/cidoo-qk61-v2.raw.json` and `src/config/cidoo-qk61-v2.ts` bundle the official VIA V3 definition directly into the app (`device-store.ts`, `definitionsSlice.ts`, `devicesSlice.ts`).
+- **Offline Studio & Freeform Key Mapping**: `src/utils/offline-studio.ts`, `src/components/panes/configure-panes/keycode.tsx`, and `src/components/panes/configure-panes/custom-key-builder.tsx` provide offline 4-layer editing, USB sync, Capture, Swap, Combos, Layer-Tap, and Mod-Tap builders.
 - **Exportable Definition Asset**: `public/firmware/CIDOO_QK61_V2.json` provides the downloadable JSON definition.
 - **Firmware Pane (`/firmware`)**: `src/components/panes/firmware.tsx` displays live device/protocol/firmware info, the 21 custom QK61 V2 keycodes, DFU bootloader instructions, and JSON export/preview.
 - **Electronic Manual Pane (`/manual`)**: `src/components/panes/manual.tsx` provides the searchable offline bilingual (UA/EN) manual for tri-mode connectivity, FN combinations, RGB/Logo LED shortcuts, battery indicators, and troubleshooting.
