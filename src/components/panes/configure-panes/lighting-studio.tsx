@@ -10,9 +10,9 @@ import {
   faMagnifyingGlass,
   faMoon,
   faPlus,
+  faSliders,
   faSun,
   faTrash,
-  faWandMagicSparkles,
 } from '@fortawesome/free-solid-svg-icons';
 import type {VIAMenu} from '@the-via/reader';
 import {SpanOverflowCell} from '../grid';
@@ -172,7 +172,7 @@ function extractMenuEffects(viaMenu: VIAMenu, commandName: string): EffectOption
 const ScrollArea = styled(SpanOverflowCell)`
   flex: 1;
   border-top: none;
-  padding: 16px 20px 32px;
+  padding: 16px 24px 32px;
 `;
 
 const Wrapper = styled.div`
@@ -188,9 +188,9 @@ const TopActionStrip = styled.div`
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
   background: var(--bg_outside-accent);
   border: 1px solid var(--border_color_cell);
 `;
@@ -199,16 +199,16 @@ const PillGroup = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 `;
 
 const StudioButton = styled.button<{$active?: boolean}>`
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 11px;
-  border-radius: 8px;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
   border: 1px solid
     ${(props) =>
       props.$active ? 'var(--color_accent)' : 'var(--border_color_cell)'};
@@ -220,22 +220,24 @@ const StudioButton = styled.button<{$active?: boolean}>`
       : 'var(--color_label-highlighted)'};
   font-size: 12px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
+  transition: border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out), color 140ms var(--ease-out);
 
   &:hover {
-    border-color: var(--color_accent);
+    border-color: var(--color_accent-text, var(--color_accent));
   }
 `;
 
 const Card = styled.section`
   background: var(--bg_menu);
   border: 1px solid var(--border_color_cell);
-  border-radius: 12px;
+  border-radius: 8px;
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 `;
 
 const CardHeader = styled.div`
@@ -243,7 +245,7 @@ const CardHeader = styled.div`
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 `;
 
 const CardTitle = styled.h3`
@@ -258,6 +260,7 @@ const CardTitle = styled.h3`
 
 const CardMeta = styled.span`
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--color_label);
 `;
 
@@ -270,7 +273,7 @@ const ScenesRow = styled.div`
 const SceneChip = styled.div<{$active?: boolean}>`
   display: inline-flex;
   align-items: center;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1px solid
     ${(props) =>
       props.$active ? 'var(--color_accent)' : 'var(--border_color_cell)'};
@@ -281,14 +284,15 @@ const SceneChip = styled.div<{$active?: boolean}>`
       ? 'var(--color_inside-accent)'
       : 'var(--color_label-highlighted)'};
   overflow: hidden;
+  transition: border-color 140ms var(--ease-out);
 `;
 
 const SceneApplyBtn = styled.button`
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: 32px;
-  padding: 0 11px;
+  padding: 0 12px;
   border: none;
   background: transparent;
   color: inherit;
@@ -302,7 +306,7 @@ const SceneDot = styled.span<{$color: string}>`
   height: 10px;
   border-radius: 50%;
   background: ${(props) => props.$color};
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid var(--border_color_icon);
   flex-shrink: 0;
 `;
 
@@ -310,11 +314,12 @@ const SceneDeleteBtn = styled.button`
   height: 32px;
   padding: 0 8px;
   border: none;
-  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 1px solid var(--border_color_cell);
   background: transparent;
   color: inherit;
   opacity: 0.75;
   cursor: pointer;
+  transition: opacity 140ms var(--ease-out);
 
   &:hover {
     opacity: 1;
@@ -330,20 +335,23 @@ const SaveSceneForm = styled.div`
 
 const TextField = styled.input`
   height: 32px;
-  padding: 0 11px;
-  border-radius: 8px;
+  padding: 0 12px;
+  border-radius: 6px;
   border: 1px solid var(--border_color_cell);
   background: var(--bg_control);
   color: var(--color_label-highlighted);
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   box-sizing: border-box;
+  transition: border-color 140ms var(--ease-out);
 
   &::placeholder {
     color: var(--color_label);
   }
 
   &:focus {
-    border-color: var(--color_accent);
+    outline: none;
+    border-color: var(--color_accent-text, var(--color_accent));
   }
 `;
 
@@ -362,7 +370,7 @@ const SliderRow = styled.div`
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--border_color_cell);
 `;
@@ -370,13 +378,13 @@ const SliderRow = styled.div`
 const SliderLabel = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   font-size: 13px;
   font-weight: 500;
   color: var(--color_label-highlighted);
 
   small {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 400;
     color: var(--color_label);
   }
@@ -392,19 +400,22 @@ const SwatchesRow = styled.div`
 const SwatchButton = styled.button<{$bg: string; $active?: boolean}>`
   width: 24px;
   height: 24px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: ${(props) => props.$bg};
   border: 2px solid
     ${(props) =>
-      props.$active ? 'var(--color_label-highlighted)' : 'rgba(255,255,255,0.22)'};
+      props.$active
+        ? 'var(--color_label-highlighted)'
+        : 'var(--border_color_icon)'};
   box-shadow: ${(props) =>
     props.$active ? '0 0 0 2px var(--color_accent)' : 'none'};
   cursor: pointer;
   padding: 0;
-  transition: transform 0.12s ease;
+  transition: border-color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
 
   &:hover {
-    transform: scale(1.1);
+    border-color: var(--color_label-highlighted);
   }
 `;
 
@@ -418,7 +429,7 @@ const ColorPad = styled.div`
   position: relative;
   width: 100%;
   height: 112px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--border_color_cell);
   overflow: hidden;
   cursor: crosshair;
@@ -460,9 +471,9 @@ const ColorMetaBar = styled.div`
 `;
 
 const ColorPreviewPill = styled.div<{$bg: string}>`
-  width: 34px;
-  height: 28px;
-  border-radius: 7px;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
   border: 1px solid var(--border_color_cell);
   background: ${(props) => props.$bg};
   flex-shrink: 0;
@@ -470,8 +481,8 @@ const ColorPreviewPill = styled.div<{$bg: string}>`
 
 const EffectsGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 8px;
   max-height: 210px;
   overflow-y: auto;
   padding-right: 4px;
@@ -479,8 +490,8 @@ const EffectsGrid = styled.div`
 
 const EffectTile = styled.button<{$selected?: boolean}>`
   text-align: left;
-  padding: 7px 10px;
-  border-radius: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
   border: 1px solid
     ${(props) =>
       props.$selected ? 'var(--color_accent)' : 'var(--border_color_cell)'};
@@ -491,24 +502,25 @@ const EffectTile = styled.button<{$selected?: boolean}>`
       ? 'var(--color_inside-accent)'
       : 'var(--color_label-highlighted)'};
   font-size: 12px;
-  font-weight: ${(props) => (props.$selected ? 600 : 400)};
+  font-weight: ${(props) => (props.$selected ? 600 : 500)};
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: border-color 0.12s ease;
+  transition: border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
 
   &:hover {
-    border-color: var(--color_accent);
+    border-color: var(--color_accent-text, var(--color_accent));
   }
 `;
 
 const InfoNote = styled.div`
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
   background: var(--bg_outside-accent);
   border: 1px solid var(--border_color_cell);
   color: var(--color_label);
@@ -606,14 +618,21 @@ const InlineColorPicker: React.FC<{
       <ColorMetaBar>
         <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
           <ColorPreviewPill $bg={currentRgb} />
-          <span style={{fontSize: 12, color: 'var(--color_label)'}}>
+          <span
+            style={{
+              fontSize: 12,
+              fontFamily: 'var(--font-mono)',
+              fontVariantNumeric: 'tabular-nums',
+              color: 'var(--color_label)',
+            }}
+          >
             H {hue} · S {sat}
           </span>
         </div>
         <TextField
           type="text"
           value={hexDraft}
-          style={{width: 96, height: 28, fontFamily: 'monospace'}}
+          style={{width: 96, height: 32, fontFamily: 'var(--font-mono)'}}
           aria-label="Color hex value"
           onFocus={() => dispatch(disableGlobalHotKeys())}
           onBlur={() => {
@@ -786,7 +805,7 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
           <CardHeader>
             <CardTitle>
               <FontAwesomeIcon
-                icon={faWandMagicSparkles}
+                icon={faSliders}
                 style={{color: 'var(--color_accent-text, var(--color_accent))'}}
               />
               <span>1-Click Lighting Scenes</span>
@@ -795,7 +814,7 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
               <TextField
                 type="text"
                 value={sceneName}
-                placeholder="Save current look as..."
+                placeholder="Scene name"
                 maxLength={24}
                 onFocus={() => dispatch(disableGlobalHotKeys())}
                 onBlur={() => dispatch(enableGlobalHotKeys())}
@@ -918,7 +937,7 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
               <InlineColorPicker color={blColor} onChange={setBacklightColor} />
             </div>
 
-            <div style={{display: 'flex', flexDirection: 'column', gap: 10}}>
+            <div style={{display: 'flex', flexDirection: 'column', gap: 12}}>
               <div
                 style={{
                   display: 'flex',
@@ -954,7 +973,7 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
                     icon={faMagnifyingGlass}
                     style={{
                       position: 'absolute',
-                      left: 10,
+                      left: 12,
                       color: 'var(--color_label)',
                       pointerEvents: 'none',
                     }}
@@ -962,8 +981,8 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
                   <TextField
                     type="text"
                     value={effectSearch}
-                    placeholder="Filter effects..."
-                    style={{paddingLeft: 28, width: 150, height: 30}}
+                    placeholder="Filter effects"
+                    style={{paddingLeft: 32, width: 152, height: 32}}
                     onFocus={() => dispatch(disableGlobalHotKeys())}
                     onBlur={() => dispatch(enableGlobalHotKeys())}
                     onChange={(e) => setEffectSearch(e.target.value)}

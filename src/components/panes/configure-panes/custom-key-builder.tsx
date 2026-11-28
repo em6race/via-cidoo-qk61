@@ -21,14 +21,14 @@ import {advancedStringToKeycode} from 'src/utils/advanced-keys';
 const BuilderWrapper = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 `;
 
 const Card = styled.section`
   background: var(--bg_control);
   border: 1px solid var(--border_color_cell);
-  border-radius: 10px;
-  padding: 14px 16px;
+  border-radius: 8px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -68,20 +68,22 @@ const Row = styled.div`
 
 const ToggleChip = styled.button<{$active?: boolean}>`
   height: 32px;
-  padding: 0 11px;
-  border-radius: 7px;
+  padding: 0 12px;
+  border-radius: 6px;
   border: 1px solid
     ${(p) => (p.$active ? 'var(--color_accent)' : 'var(--border_color_icon)')};
   background: ${(p) => (p.$active ? 'var(--color_accent)' : 'var(--bg_menu)')};
   color: ${(p) =>
     p.$active ? 'var(--color_inside-accent)' : 'var(--color_label-highlighted)'};
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
+  transition: border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out), color 140ms var(--ease-out);
 
   &:hover:not(:disabled) {
-    border-color: var(--color_accent);
+    border-color: var(--color_accent-text, var(--color_accent));
   }
   &:disabled {
     opacity: 0.45;
@@ -91,30 +93,32 @@ const ToggleChip = styled.button<{$active?: boolean}>`
 
 const SelectInput = styled.select`
   height: 32px;
-  padding: 0 10px;
-  border-radius: 7px;
+  padding: 0 12px;
+  border-radius: 6px;
   border: 1px solid var(--border_color_icon);
   background: var(--bg_menu);
   color: var(--color_label-highlighted);
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
+  transition: border-color 140ms var(--ease-out);
 
   &:focus {
     outline: none;
-    border-color: var(--color_accent);
+    border-color: var(--color_accent-text, var(--color_accent));
   }
 `;
 
 const AssignBtn = styled.button`
   height: 32px;
-  padding: 0 14px;
-  border-radius: 7px;
+  padding: 0 16px;
+  border-radius: 6px;
   border: 1px solid var(--color_accent);
   background: var(--color_accent);
   color: var(--color_inside-accent);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: opacity 140ms var(--ease-out);
 
   &:disabled {
     opacity: 0.45;
@@ -123,34 +127,39 @@ const AssignBtn = styled.button`
 `;
 
 const CodePreview = styled.code`
-  padding: 4px 9px;
+  padding: 4px 8px;
   border-radius: 6px;
   background: var(--bg_menu);
   border: 1px solid var(--border_color_cell);
-  color: var(--color_accent);
+  border-bottom: 2px solid var(--border_color_icon);
+  color: var(--color_accent-text, var(--color_accent));
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
 `;
 
 const PresetGrid = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 `;
 
 const PresetBtn = styled.button`
-  height: 30px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: 6px;
   border: 1px solid var(--border_color_icon);
   background: var(--bg_menu);
   color: var(--color_label-highlighted);
   font-size: 12px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
 
   &:hover:not(:disabled) {
-    border-color: var(--color_accent);
+    border-color: var(--color_accent-text, var(--color_accent));
   }
   &:disabled {
     opacity: 0.45;
