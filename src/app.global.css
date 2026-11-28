@@ -1,0 +1,297 @@
+/* Explicitly load arrow glyphs for Google Fonts Fira Sans. */
+@import url('https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500&text=%E2%86%90%E2%86%92');
+
+html,
+body {
+  height: 100%;
+}
+
+.configure-tooltip {
+  font-size: 16px !important;
+  background-color: var(--bg_control);
+}
+
+:root {
+  --font-sans: 'Fira Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --color_error: #e5484d;
+  --color_positive: #4cc38a;
+  --color_warning: #d9a441;
+  --color_light-grey: #ededed;
+  --color_medium-grey: #a1a1a6;
+
+  --color_dark-grey: #232325;
+  --color_light-jet: #0f0f10;
+  --color_jet: #141415;
+  --color_warm-white: #ffffff;
+  --color_tinge: #f4f4f5;
+  --color_tinge-light: #fafafa;
+  --color_tinge-dark: #d4d4d8;
+
+  --box-shadow-keycap: inset -1px -1px 0 rgb(0 0 0 / 20%),
+    inset 1px 1px 0 rgb(255 255 255 / 20%);
+  --box-shadow-keyboard: var(--box-shadow-keycap);
+}
+
+body {
+  position: relative;
+  color: var(--color_label-highlighted, #ededed);
+  background-color: var(--bg_page, #141415);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--font-mono);
+}
+
+h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--color_label-highlighted, #ededed);
+}
+
+p {
+  font-size: 14px;
+}
+
+li {
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  opacity: 0.88;
+  text-decoration: none;
+}
+
+a:hover {
+  opacity: 1;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border_color_icon) transparent;
+}
+
+html[data-theme-mode='dark'] {
+  --bg_page: #141415;
+  --bg_menu: #0f0f10;
+  --bg_outside-accent: #19191b;
+  --bg_control: #232325;
+  --color_control: #232325;
+  --bg_control_disabled: transparent;
+  --bg_control-disabled: transparent;
+  --bg_control-highlighted: #ededed;
+  --color_dark_grey: #19191b;
+
+  --color_label-highlighted: #ededed;
+  --color_label: #a1a1a6;
+  --color_muted: #85858b;
+
+  --border_color_cell: rgba(237, 237, 237, 0.08);
+  --border_color_icon: rgba(237, 237, 237, 0.16);
+
+  --bg_icon: #85858b;
+  --bg_icon-highlighted: #ededed;
+  --color_icon-highlighted: #141415;
+
+  --color_error: #e5484d;
+  --color_positive: #4cc38a;
+  --color_warning: #d9a441;
+
+  --bg_gradient: #141415;
+  --gradient: #141415;
+  --shadow-popover: none;
+}
+
+html[data-theme-mode='light'] {
+  --bg_page: #fafafa;
+  --bg_menu: #ffffff;
+  --bg_outside-accent: #f4f4f5;
+  --bg_control: #ececef;
+  --color_control: #ececef;
+  --bg_control_disabled: transparent;
+  --bg_control-disabled: transparent;
+  --bg_control-highlighted: #ffffff;
+  --color_dark_grey: #fafafa;
+
+  --color_label-highlighted: #171717;
+  --color_label: #525252;
+  --color_muted: #737373;
+
+  --border_color_cell: rgba(23, 23, 23, 0.08);
+  --border_color_icon: rgba(23, 23, 23, 0.16);
+
+  --bg_icon: #737373;
+  --bg_icon-highlighted: #171717;
+  --color_icon-highlighted: #fafafa;
+
+  --color_error: #dc2626;
+  --color_positive: #16a34a;
+  --color_warning: #b45309;
+
+  --bg_gradient: #fafafa;
+  --gradient: #fafafa;
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+/* Nord UI palette (https://www.nordtheme.com/docs/colors-and-palettes).
+   Applied for the NORD keycap theme in both modes; all pairs checked for WCAG AA
+   (4.5:1 text, 3:1 icons/borders). */
+html[data-theme-family='nord'][data-theme-mode='dark'] {
+  --bg_page: #2e3440;
+  --bg_menu: #272c36;
+  --bg_outside-accent: #3b4252;
+  --bg_control: #434c5e;
+  --color_control: #434c5e;
+  --bg_control_disabled: transparent;
+  --bg_control-highlighted: #d8dee9;
+  --color_control-highlighted: #2e3440;
+  --color_dark_grey: #3b4252;
+
+  --color_label-highlighted: #eceff4;
+  --color_label: #b8c4d8;
+  --color_muted: #97a4bc;
+  --color_button: #b8c4d8;
+
+  --border_color_icon: rgba(236, 239, 244, 0.18);
+  --border_color_cell: rgba(236, 239, 244, 0.1);
+
+  --bg_icon: #b8c4d8;
+  --bg_icon-highlighted: #eceff4;
+  --color_icon-highlighted: #2e3440;
+  --color_icon_highlighted: #2e3440;
+  --color_icon-top: #eceff4;
+  --color_icon-idle: #b8c4d8;
+
+  --color_error: #f5b0b7;
+  --color_positive: #a3be8c;
+  --color_warning: #ebcb8b;
+  --color_accent: #88c0d0;
+  --color_accent-text: #88c0d0;
+  --color_inside-accent: #2e3440;
+
+  --bg_gradient: #2e3440;
+  --gradient: #2e3440;
+  --shadow-popover: none;
+}
+
+html[data-theme-family='nord'][data-theme-mode='light'] {
+  --bg_page: #eceff4;
+  --bg_menu: #f8f9fb;
+  --bg_outside-accent: #e5e9f0;
+  --bg_control: #d8dee9;
+  --color_control: #d8dee9;
+  --bg_control_disabled: transparent;
+  --bg_control-highlighted: #eceff4;
+  --color_control-highlighted: #2e3440;
+  --color_dark_grey: #e5e9f0;
+
+  --color_label-highlighted: #2e3440;
+  --color_label: #4c566a;
+  --color_muted: #6b7790;
+  --color_button: #4c566a;
+
+  --border_color_icon: rgba(46, 52, 64, 0.22);
+  --border_color_cell: rgba(46, 52, 64, 0.12);
+
+  --bg_icon: #4c566a;
+  --bg_icon-highlighted: #2e3440;
+  --color_icon-highlighted: #eceff4;
+  --color_icon_highlighted: #eceff4;
+  --color_icon-top: #2e3440;
+  --color_icon-idle: #4c566a;
+
+  --color_error: #a63a47;
+  --color_positive: #3b6e4c;
+  --color_warning: #7a5a00;
+  --color_accent: #34627f;
+  --color_accent-text: #34627f;
+  --color_inside-accent: #eceff4;
+
+  --bg_gradient: #eceff4;
+  --gradient: #eceff4;
+  --shadow-popover: 0 8px 24px rgba(46, 52, 64, 0.08);
+}
+
+html[data-theme-family='nord'][data-theme-mode='dark'] body,
+html[data-theme-family='nord'][data-theme-mode='dark'] h2,
+html[data-theme-family='nord'][data-theme-mode='dark'] a {
+  color: #eceff4;
+}
+
+html[data-theme-family='nord'][data-theme-mode='light'] body,
+html[data-theme-family='nord'][data-theme-mode='light'] h2,
+html[data-theme-family='nord'][data-theme-mode='light'] a {
+  color: #2e3440;
+}
+
+html[data-theme-family='nord'] a {
+  opacity: 1;
+}
+
+#root {
+  background: var(--bg_page, #141415);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+@font-face {
+  font-family: GothamRoundedBold;
+  src: url(/fonts/GothamRoundedBold_21016.ttf) format('opentype');
+}
+
+@font-face {
+  font-family: GothamRounded;
+  src: url(/fonts/GothamRoundedBook_21018.ttf) format('opentype');
+}
+
+@font-face {
+  font-family: Symbola;
+  src: url(/fonts/Symbola.ttf) format('opentype');
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes select-glow {
+  0% {
+    filter: brightness(0.82);
+  }
+  100% {
+    filter: brightness(1.15);
+  }
+}
