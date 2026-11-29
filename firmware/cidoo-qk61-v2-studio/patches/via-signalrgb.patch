@@ -1,0 +1,88 @@
+diff --git a/quantum/via.c b/quantum/via.c
+index 39513369..1fa1a3e6 100644
+--- a/quantum/via.c
++++ b/quantum/via.c
+@@ -304,7 +304,7 @@ void led_streaming(uint8_t *data) //Stream data from HID Packets to Keyboard.
+       #if defined(RGBLIGHT_ENABLE)
+       rgblight_setrgb_at(r, g, b, index + i);
+       #elif defined(RGB_MATRIX_ENABLE)
+-      rgb_matrix_set_color(index + i, r, g, b);
++      rgb_matrix_set_color(index + i, scale8(r, RGB_MATRIX_MAXIMUM_BRIGHTNESS), scale8(g, RGB_MATRIX_MAXIMUM_BRIGHTNESS), scale8(b, RGB_MATRIX_MAXIMUM_BRIGHTNESS));
+       #endif
+         }
+      }
+@@ -313,10 +313,12 @@ void led_streaming(uint8_t *data) //Stream data from HID Packets to Keyboard.
+ void signalrgb_mode_enable(void)
+ {
+     #if defined(RGB_MATRIX_ENABLE)
+-    rgb_matrix_mode_noeeprom(RGB_MATRIX_NONE); //Set RGB Matrix to none to allow a re-init.
+-    rgb_matrix_disable_noeeprom();
+-    rgb_matrix_enable_noeeprom();
+-    rgb_matrix_mode_noeeprom(RGB_MATRIX_SIGNALRGB); //Set RGB Matrix to SignalRGB Compatible Mode
++    if (!rgb_matrix_is_enabled() || rgb_matrix_get_mode() != RGB_MATRIX_SIGNALRGB) {
++        rgb_matrix_mode_noeeprom(RGB_MATRIX_NONE); //Set RGB Matrix to none to allow a re-init.
++        rgb_matrix_disable_noeeprom();
++        rgb_matrix_enable_noeeprom();
++        rgb_matrix_mode_noeeprom(RGB_MATRIX_SIGNALRGB); //Set RGB Matrix to SignalRGB Compatible Mode
++    }
+     #endif
+ }
+ 
+@@ -454,49 +456,49 @@ void raw_hid_receive(uint8_t *data, uint8_t length) {
+         case id_signalrgb_qmk_version:
+         {
+             get_qmk_version();
+-            break;
++            return;
+         }
+ 
+         case id_signalrgb_protocol_version:
+         {
+             get_signalrgb_protocol_version();
+-            break;
++            return;
+         }
+ 
+         case id_signalrgb_unique_identifier:
+         {
+             get_unique_identifier();
+-            break;
++            return;
+         }
+ 
+         case id_signalrgb_stream_leds: 
+         {
+             led_streaming(data);
+-            break;
++            return;
+         }
+ 
+         case id_signalrgb_effect_enable: 
+         {
+             signalrgb_mode_enable();
+-            break;
++            return;
+         }
+ 
+         case id_signalrgb_effect_disable: 
+         {
+             signalrgb_mode_disable();
+-            break;
++            return;
+         }
+ 
+         case id_signalrgb_total_leds:
+         {
+             signalrgb_total_leds();
+-            break;
++            return;
+         }
+ 
+         case id_signalrgb_firmware_type:
+         {
+             signalrgb_firmware_type();
+-            break;
++            return;
+         }
+         case id_get_keyboard_value: {
+             switch (command_data[0]) {

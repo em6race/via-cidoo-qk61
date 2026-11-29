@@ -1386,8 +1386,9 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
           <span>
             Stock VIA firmware controls global RGB Matrix (channel 3, 46
             effects) and Logo LED strip (channel 2, 7 modes). Individual key
-            colors stream live over USB when running SignalRGB-enabled QMK
-            firmware (such as SRGBmods/EpomakerQMK for CIDOO QK61 V2).
+            colors stream live over USB when running our custom SignalRGB QMK
+            firmware (downloadable as FIRMWARE.BIN in the Firmware tab or built
+            from firmware/cidoo-qk61-v2-studio).
           </span>
         </InfoNote>
       </Wrapper>

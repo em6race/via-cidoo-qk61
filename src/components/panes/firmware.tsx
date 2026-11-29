@@ -36,6 +36,8 @@ import {formatNumberAsHex} from 'src/utils/format';
 import {formatKeycodesVersion} from 'src/utils/keycodes-version';
 import {isOfflineDevicePath} from 'src/utils/offline-studio';
 import {
+  CIDOO_QK61_V2_CUSTOM_FW_DOWNLOAD_PATH,
+  CIDOO_QK61_V2_CUSTOM_FW_FILENAME,
   CIDOO_QK61_V2_CUSTOM_KEYCODES,
   CIDOO_QK61_V2_JSON_FILENAME,
   CIDOO_QK61_V2_PROFILE,
@@ -569,6 +571,15 @@ export const FirmwarePane: React.FC = () => {
                   {uk ? 'Підключити клавіатуру (USB / 2.4G)' : 'Authorize QK61 V2 (USB / 2.4G)'}
                 </PrimaryBtn>
               )}
+              <ExternalBtn
+                href={CIDOO_QK61_V2_CUSTOM_FW_DOWNLOAD_PATH}
+                download={CIDOO_QK61_V2_CUSTOM_FW_FILENAME}
+              >
+                <FontAwesomeIcon icon={faDownload} />
+                {uk
+                  ? 'Завантажити QMK для Heart/Per-Key RGB (FIRMWARE.BIN)'
+                  : 'Download Per-Key RGB QMK (FIRMWARE.BIN)'}
+              </ExternalBtn>
               <SecondaryBtn type="button" onClick={handleDownloadJson}>
                 <FontAwesomeIcon icon={faDownload} />
                 {uk ? 'Завантажити CIDOO_QK61_V2.json' : 'Download CIDOO_QK61_V2.json'}
@@ -774,8 +785,8 @@ export const FirmwarePane: React.FC = () => {
               <SectionTitle>
                 <FontAwesomeIcon icon={faRotateLeft} />
                 {uk
-                  ? 'Режим DFU-прошивки та скидання EEPROM'
-                  : 'DFU Bootloader Mode & EEPROM Reset'}
+                  ? 'Прошивка USB Mass Storage (FIRMWARE.BIN) та скидання EEPROM'
+                  : 'USB Mass Storage Flashing (FIRMWARE.BIN) & EEPROM Reset'}
               </SectionTitle>
             </SectionHeader>
             <StepList>
@@ -796,8 +807,8 @@ export const FirmwarePane: React.FC = () => {
               />
               <div>
                 {uk
-                  ? 'Порада: Для поклавішного малювання («Сердечко» / SignalRGB у вкладці Lighting) потрібна відкрита QMK-прошивка (наприклад, SRGBmods/EpomakerQMK для keyboards/cidoo/qk61/v2, MCU ES32FS026). Перед будь-якою перепрошивкою обов’язково майте під рукою офіційний заводський відкат (CIDOO QK61 V2 CSF718 V0102 з порталу MechLands / CIDOO) і перевіряйте завантажувач у дротовому режимі (утримання Esc при підключенні USB).'
-                  : 'Tip: Hardware per-key RGB streaming (Heart / SignalRGB presets in Lighting Studio) requires custom open-source QMK firmware (such as SRGBmods/EpomakerQMK keyboards/cidoo/qk61/v2 for ES32FS026). Always keep the official factory restore binary (CIDOO QK61 V2 CSF718 V0102 from MechLands / CIDOO) before flashing custom firmware.'}
+                  ? `Порада: Для поклавішного малювання («Сердечко» / SignalRGB у Lighting Studio) завантажте готову відкриту прошивку кнопкою вище або зберіть із вихідних файлів у ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (SRGBmods/EpomakerQMK + SignalRGB патч, 75 036 Б з 114 688 Б до EEPROM). Офіційний заводський відкат (CIDOO QK61 V2 V0102 з cidootech.com) прошивається тим самим способом через FIRMWARE.BIN.`
+                  : `Tip: For live 61-key RGB painting (Heart / SignalRGB presets in Lighting Studio), download FIRMWARE.BIN above or rebuild from ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (SRGBmods/EpomakerQMK + SignalRGB patch, 75,036 B / 114,688 B flash margin). You can restore the official stock firmware from cidootech.com anytime using the same FIRMWARE.BIN copy method.`}
               </div>
             </WarningNote>
           </SectionCard>

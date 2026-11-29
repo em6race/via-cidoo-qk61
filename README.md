@@ -18,13 +18,31 @@
   - **Copy / Paste / Transparent (`▽`) / Clear (`KC_NO`) / Any (QMK)** — швидкі дії та введення довільного QMK-коду або `0xHEX`.
   - **Конструктор `Combos & Tap-Hold`** — візуальне створення гарячих комбінацій (`Ctrl / Shift / Alt / Win + Key`), **Layer-Tap** (`LT(layer, key)`) і **Mod-Tap** (`MT(mod, key)`) із чистим відображенням на 2D/3D-кейкапах.
   - Підтримка перейменування шарів і макросів, а також **Undo / Redo** (`Ctrl+Z` / `Ctrl+Shift+Z`).
-- **Lighting Studio**
+- **Lighting Studio + Per-Key RGB (Heart Painter)**
   - Окреме керування **Backlight RGB Matrix** (46 ефектів) і **Logo LED** (7 ефектів), швидкі палітри та власні збережені пресети сцен.
+  - **Per-Key RGB (61 клавіша):** пресети **Heart**, **UA Flag**, **WASD Gaming**, **Alphas & Mods** та поклавішне малювання пензлем на 3D/2D клавіатурі в реальному часі (поверх відкритої QMK-прошивки з протоколом SignalRGB `0x21–0x28`).
 - **Key Tester під QK61 V2 (`/test`)**
   - Тестер клавіш працює безпосередньо на 61-клавішному макеті CIDOO QK61 V2 (включно з live-тестом матриці через USB).
 - **Firmware (`/firmware`) і Електронний мануал (`/manual`)**
-  - Live-телеметрія (`VIA protocol`, `FW version`, `Keycodes version`), експорт і перегляд `CIDOO_QK61_V2.json`, довідник фірмових кейкодів і DFU-інструкція (`Hold ESC + USB-C`).
+  - Live-телеметрія (`VIA protocol`, `FW version`, `Keycodes version`, статус Per-Key RGB), експорт `CIDOO_QK61_V2.json`, завантаження готової кастомної прошивки [`FIRMWARE.BIN`](public/firmware/cidoo_qk61_v2_studio.bin), безпечний USB HID EEPROM Reset (`0x0A`) та перевірена інструкція прошивки (`Hold ESC + USB-C` -> `03EB:2045`).
   - Повний офлайн-мануал (UA / EN) із пошуком по `FN`-комбінаціях, режимах підключення, індикації заряду та усуненні проблем.
+
+---
+
+## Кастомна прошивка QMK під поклавішне RGB («Сердечко» та малювання)
+
+Стокова прошивка CIDOO не відкриває керування окремими світлодіодами по USB. У репозиторії вже є готова відкрита прошивка **QMK `cidoo/qk61/v2:studio`** (VIA V3 v13 + SignalRGB `0x21–0x28`, перевірена на реальній платі `ES32FS026`) та всі вихідні файли для самостійної перезбірки:
+
+- **Готовий бінарник:** [public/firmware/cidoo_qk61_v2_studio.bin](public/firmware/cidoo_qk61_v2_studio.bin) (`75 036` Б, `SHA256: 9DD0C980A8E06BAC4BD744FF5D62880933090B784047D09762BF92EC7BB0581E`) — також завантажується прямо з вкладки **Firmware** у веб-застосунку під ім’ям `FIRMWARE.BIN`.
+- **Вихідні файли, патч і скрипт збірки:** [firmware/cidoo-qk61-v2-studio/](firmware/cidoo-qk61-v2-studio/)
+
+### Швидка прошивка за 1 хвилину (USB Mass Storage `03EB:2045`)
+1. Переведіть перемикач на клавіатурі в режим **USB** і від’єднайте кабель USB-C на **3–5 секунд**.
+2. **Затисніть `Esc`**, підключіть USB-C назад, потримайте `Esc` ще **2–3 секунди** і відпустіть.
+3. Windows/macOS/Linux змонтує віртуальну флешку (~102 КБ, `VID 0x03EB : PID 0x2045`).
+4. Скопіюйте туди [public/firmware/cidoo_qk61_v2_studio.bin](public/firmware/cidoo_qk61_v2_studio.bin) з назвою **`FIRMWARE.BIN`**.
+5. Диск сам зникне через ~3 с, клавіатура перезапуститься з підтримкою поклавішного RGB у **Lighting Studio -> Heart -> Stream Pattern to Keyboard**.
+6. Детальна інструкція, перезбірка з коду (MSYS2 / Linux / macOS) та відкат на заводську прошивку — у [firmware/cidoo-qk61-v2-studio/README.md](firmware/cidoo-qk61-v2-studio/README.md).
 
 ---
 

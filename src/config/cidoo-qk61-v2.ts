@@ -18,6 +18,9 @@ export const CIDOO_QK61_V2_VIA_DEFINITION: VIADefinitionV3 =
 
 export const CIDOO_QK61_V2_JSON_FILENAME = 'CIDOO_QK61_V2.json';
 export const CIDOO_QK61_V2_JSON_DOWNLOAD_PATH = '/firmware/CIDOO_QK61_V2.json';
+export const CIDOO_QK61_V2_CUSTOM_FW_FILENAME = 'FIRMWARE.BIN';
+export const CIDOO_QK61_V2_CUSTOM_FW_DOWNLOAD_PATH =
+  '/firmware/cidoo_qk61_v2_studio.bin';
 
 export function isCidooQk61V2Vpid(vendorProductId?: number | null): boolean {
   return vendorProductId === CIDOO_QK61_V2_VPID;
@@ -222,17 +225,18 @@ export const CIDOO_QK61_V2_PROFILE = {
     maxBrightness: 160,
   },
   officialDownloadsUrl: 'https://cidootech.com/pages/downloads',
+  customFirmwareRepoPath: 'firmware/cidoo-qk61-v2-studio',
   bluetoothDeviceNames: ['CIDOO QK61-1', 'CIDOO QK61-2', 'CIDOO QK61-3'],
   dfuStepsEn: [
-    'Unplug the USB-C cable and switch the rear toggle to the middle (USB) position.',
-    'Press and hold the ESC key.',
-    'While holding ESC, plug the USB-C cable into your PC — the keyboard enters DFU bootloader mode.',
-    'Flash only official CIDOO QK61 V2 firmware (.bin/.exe) from cidootech.com/pages/downloads or via QMK Toolbox.',
+    'Switch the keyboard toggle to Wired (USB) and unplug the USB-C cable for 3–5 seconds.',
+    'Press and hold the ESC key, then plug the USB-C cable back in for 2–3 seconds before releasing ESC.',
+    'Your PC mounts the ES32FS026 bootloader (VID 0x03EB : PID 0x2045) as a small (~102 KB) USB flash drive.',
+    'Copy the custom Per-Key RGB binary (or official factory restore .bin) onto the drive root named exactly FIRMWARE.BIN — the drive auto-ejects after ~3s and the keyboard reboots.',
   ],
   dfuStepsUk: [
-    'Від’єднайте кабель USB-C і переведіть перемикач ззаду у середнє положення (USB).',
-    'Затисніть і утримуйте клавішу ESC.',
-    'Утримуючи ESC, підключіть USB-C кабель до ПК — клавіатура перейде в режим завантажувача DFU.',
-    'Прошивайте лише офіційну прошивку CIDOO QK61 V2 (.bin/.exe) з cidootech.com/pages/downloads або через QMK Toolbox.',
+    'Переведіть перемикач у дротовий режим (USB) та від’єднайте кабель USB-C на 3–5 секунд.',
+    'Затисніть і утримуйте клавішу ESC, підключіть кабель USB-C назад і відпустіть ESC через 2–3 секунди.',
+    'Комп’ютер змонтує завантажувач ES32FS026 (VID 0x03EB : PID 0x2045) як невеликий (~102 КБ) USB-накопичувач.',
+    'Скопіюйте кастомну прошивку (або заводський відкат .bin) у корінь диска під назвою FIRMWARE.BIN — через ~3 с диск автоматично зникне, а клавіатура перезапуститься з новою прошивкою.',
   ],
 };
