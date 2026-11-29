@@ -381,6 +381,7 @@ const TextField = styled.input`
 const DualGrid = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: start;
   gap: 16px;
 
   @media (max-width: 980px) {
@@ -504,16 +505,25 @@ const ColorPreviewPill = styled.div<{$bg: string}>`
 
 const EffectsGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  grid-auto-rows: 36px;
+  align-content: start;
   gap: 8px;
-  max-height: 210px;
+  max-height: 236px;
   overflow-y: auto;
   padding-right: 4px;
+  flex-shrink: 0;
 `;
 
 const EffectTile = styled.button<{$selected?: boolean}>`
+  display: block;
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  box-sizing: border-box;
   text-align: left;
-  padding: 8px 12px;
+  padding: 0 12px;
+  line-height: 34px;
   border-radius: 6px;
   border: 1px solid
     ${(props) =>
