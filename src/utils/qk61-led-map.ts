@@ -68,12 +68,12 @@ const paintIndices = (
  * Row 4: 53..60  (LCtl, LWin, LAlt, Space, RAlt, MO(1), RApp, RCtl)
  */
 export function buildHeartPattern(): RgbTuple[] {
-  const baseBg: RgbTuple = [24, 12, 42];
-  const outerHeart: RgbTuple = [255, 38, 118];
-  const innerGlow: RgbTuple = [255, 132, 188];
+  const off: RgbTuple = [0, 0, 0];
+  const outerHeart: RgbTuple = [255, 24, 112];
+  const innerGlow: RgbTuple = [255, 90, 170];
 
-  const leds = fillKeys(baseBg);
-  // Outer crimson-pink heart silhouette
+  const leds = fillKeys(off);
+  // Outer pink heart silhouette (all non-heart keys stay off)
   paintIndices(
     leds,
     [
@@ -84,7 +84,7 @@ export function buildHeartPattern(): RgbTuple[] {
     ],
     outerHeart,
   );
-  // Warm bright pink inner core
+  // Soft bright pink inner core (T, Y, U, G, H)
   paintIndices(leds, [19, 20, 21, 33, 34], innerGlow);
   return leds;
 }
