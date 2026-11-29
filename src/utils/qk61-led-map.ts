@@ -69,23 +69,13 @@ const paintIndices = (
  */
 export function buildHeartPattern(): RgbTuple[] {
   const off: RgbTuple = [0, 0, 0];
-  const outerHeart: RgbTuple = [255, 24, 112];
-  const innerGlow: RgbTuple = [255, 85, 165];
+  const pinkHeart: RgbTuple = [255, 10, 90];
 
   const leds = fillKeys(off);
-  // Compact 10-key pink heart (all non-heart keys stay off)
-  paintIndices(
-    leds,
-    [
-      5, 7, // Row 0 top lobes (keys 5 & 7; gap at 6)
-      18, 21, // Row 1 upper sides (R, U)
-      32, 34, // Row 2 lower taper (F, H)
-      46, // Row 3 point (B)
-    ],
-    outerHeart,
-  );
-  // Bright pink inner core (T, Y, G)
-  paintIndices(leds, [19, 20, 33], innerGlow);
+  // 11-key deep-notch pink heart verified on physical QK61 V2 (south-facing LEDs):
+  // Row 0: 5 & 8 lobes (6, 7 off); Row 1: R, T & U, I (Y off for deep notch);
+  // Row 2: F, G, H, J body; Row 3: B bottom point.
+  paintIndices(leds, [5, 8, 18, 19, 21, 22, 32, 33, 34, 35, 46], pinkHeart);
   return leds;
 }
 
