@@ -70,22 +70,22 @@ const paintIndices = (
 export function buildHeartPattern(): RgbTuple[] {
   const off: RgbTuple = [0, 0, 0];
   const outerHeart: RgbTuple = [255, 24, 112];
-  const innerGlow: RgbTuple = [255, 90, 170];
+  const innerGlow: RgbTuple = [255, 85, 165];
 
   const leds = fillKeys(off);
-  // Outer pink heart silhouette (all non-heart keys stay off)
+  // Compact 10-key pink heart (all non-heart keys stay off)
   paintIndices(
     leds,
     [
-      4, 5, 8, 9, // Row 0 top lobes (keys 4, 5 & 8, 9; gap at 6, 7)
-      17, 18, 22, 23, // Row 1 sides (E, R, I, O)
-      31, 32, 35, 36, // Row 2 taper (D, F, J, K)
-      45, 46, 47, // Row 3 point (V, B, N)
+      5, 7, // Row 0 top lobes (keys 5 & 7; gap at 6)
+      18, 21, // Row 1 upper sides (R, U)
+      32, 34, // Row 2 lower taper (F, H)
+      46, // Row 3 point (B)
     ],
     outerHeart,
   );
-  // Soft bright pink inner core (T, Y, U, G, H)
-  paintIndices(leds, [19, 20, 21, 33, 34], innerGlow);
+  // Bright pink inner core (T, Y, G)
+  paintIndices(leds, [19, 20, 33], innerGlow);
   return leds;
 }
 

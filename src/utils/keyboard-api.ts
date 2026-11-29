@@ -627,6 +627,7 @@ export class KeyboardAPI {
         ]),
       ];
       await this.hidWriteOnly(APICommand.SIGNALRGB_STREAM_RGB_DATA, payload);
+      await this.timeout(4);
     }
   }
 
