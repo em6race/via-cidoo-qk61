@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
+import {useTranslation} from 'react-i18next';
 import styled from 'styled-components';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
@@ -451,7 +452,9 @@ export const FirmwarePane: React.FC = () => {
   const customRgbSupport = useAppSelector(getSelectedCustomRgbSupport);
   const studioTelemetry = useAppSelector(getSelectedStudioTelemetry);
 
-  const [lang, setLang] = useState<Lang>('uk');
+  const {i18n} = useTranslation();
+  const lang: Lang = i18n.language?.startsWith('uk') ? 'uk' : 'en';
+  const setLang = (next: Lang) => void i18n.changeLanguage(next);
   const [categoryFilter, setCategoryFilter] = useState<
     'all' | 'connectivity' | 'system' | 'lighting' | 'logo'
   >('all');
@@ -1265,8 +1268,8 @@ export const FirmwarePane: React.FC = () => {
               />
               <div>
                 {uk
-                  ? `Порада: Для поклавішного малювання («Сердечко» / SignalRGB + Flash-збереження), FACEIT Snap Tap (FN + P з індикацією бічної Logo-панельки), телеметрії та живого тесту матриці завантажте готову відкриту прошивку v3 (0x53524703) кнопкою вище або зберіть із вихідних файлів у ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (77 324 Б). Офіційний заводський відкат (CIDOO QK61 V2 V0102 з cidootech.com) прошивається тим самим способом через FIRMWARE.BIN.`
-                  : `Tip: For live 61-key RGB painting (Heart / SignalRGB + Flash persistence), FACEIT Snap Tap (FN + P with Logo LED profile indicator), battery/OS telemetry, and live Matrix Tester, download v3 FIRMWARE.BIN (0x53524703) above or rebuild from ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (77,324 B). You can restore official stock firmware from cidootech.com anytime using FIRMWARE.BIN.`}
+                  ? `Порада: Для поклавішного малювання («Сердечко» / SignalRGB + Flash-збереження), FACEIT Snap Tap (FN + P з індикацією бічної Logo-панельки), динамічного Tapping Term (ms), Tap Dance (TD1–TD8), 2-клавішних матричних комбо, телеметрії та тесту матриці завантажте прошивку Studio v3 (0x53524704, 79 412 Б) кнопкою вище. Офіційний заводський відкат (CIDOO QK61 V2 V0102 з cidootech.com) прошивається тим самим способом через FIRMWARE.BIN.`
+                  : `Tip: For live 61-key RGB painting (Heart / SignalRGB + Flash persistence), FACEIT Snap Tap (FN + P), dynamic Tapping Term (ms), Tap Dance slots (TD1–TD8), 2-Key Matrix Combos, telemetry, and Matrix Tester, download Studio v3 FIRMWARE.BIN (0x53524704, 79,412 B) above. Restore official factory firmware from cidootech.com anytime using FIRMWARE.BIN.`}
               </div>
             </WarningNote>
           </SectionCard>

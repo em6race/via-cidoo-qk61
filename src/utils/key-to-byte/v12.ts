@@ -504,4 +504,12 @@ export default {
   FN_MO13: 0x7c77,
   FN_MO23: 0x7c78,
   ST_SNAP: 0x7e40,
+  ST_TD0: 0x7e41,
+  ST_TD1: 0x7e42,
+  ST_TD2: 0x7e43,
+  ST_TD3: 0x7e44,
+  ST_TD4: 0x7e45,
+  ST_TD5: 0x7e46,
+  ST_TD6: 0x7e47,
+  ST_TD7: 0x7e48,
 };

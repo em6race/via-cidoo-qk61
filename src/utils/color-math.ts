@@ -58,33 +58,17 @@ const getReadableAccentForMode = (
 };
 
 export const updateCSSVariables = (
-  themeName: keyof typeof THEMES,
-  themeMode: 'light' | 'dark' =
-    (document.documentElement.dataset.themeMode as 'light' | 'dark') || 'dark',
+  _themeName?: keyof typeof THEMES,
+  _themeMode: 'light' | 'dark' = 'dark',
 ) => {
-  const selectedTheme = THEMES[themeName] || THEMES['OLIVIA_DARK'];
   const root = document.documentElement;
-
-  if (isNordTheme(themeName)) {
-    // Nord UI colors (incl. per-mode accent) come from app.global.css
-    root.dataset.themeFamily = 'nord';
-    root.style.removeProperty('--color_accent');
-    root.style.removeProperty('--color_inside-accent');
-    root.style.removeProperty('--color_accent-text');
-    return;
-  }
   delete root.dataset.themeFamily;
-  const accentFill = selectedTheme.accent.c;
-  const accentTextOnFill = getReadableTextOnAccent(
-    accentFill,
-    selectedTheme.accent.t,
-  );
-  root.style.setProperty('--color_accent', accentFill);
-  root.style.setProperty('--color_inside-accent', accentTextOnFill);
-  root.style.setProperty(
-    '--color_accent-text',
-    getReadableAccentForMode(accentFill, themeMode),
-  );
+  root.dataset.themeMode = 'dark';
+  root.style.setProperty('--color_accent', '#3b82f6');
+  root.style.setProperty('--color_accent-strong', '#2563eb');
+  root.style.setProperty('--color_inside-accent', '#ffffff');
+  root.style.setProperty('--color_accent-text', '#60a5fa');
+  root.style.setProperty('--color_accent-soft', 'rgba(59, 130, 246, 0.14)');
 };
 
 export function getRGBPrime(

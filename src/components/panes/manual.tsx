@@ -1,4 +1,5 @@
 import React, {useMemo, useState} from 'react';
+import {useTranslation} from 'react-i18next';
 import styled from 'styled-components';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
@@ -581,7 +582,9 @@ const InfoList = styled.ul`
 `;
 
 export const ManualPane: React.FC = () => {
-  const [lang, setLang] = useState<Lang>('uk');
+  const {i18n} = useTranslation();
+  const lang: Lang = i18n.language?.startsWith('uk') ? 'uk' : 'en';
+  const setLang = (next: Lang) => void i18n.changeLanguage(next);
   const [category, setCategory] = useState<ShortcutCategory>('all');
   const [query, setQuery] = useState('');
 

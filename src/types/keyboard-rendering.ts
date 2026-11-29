@@ -25,12 +25,17 @@ export type NDimension = '2D' | '3D';
 export type KeyboardCanvasContentProps<T> = {
   selectable: boolean;
   matrixKeycodes: number[];
+  baseMatrixKeycodes?: number[];
   keys: (VIAKey & {ei?: number})[];
   definition: VIADefinitionV2 | VIADefinitionV3;
   pressedKeys?: TestKeyState[];
   mode: DisplayMode;
   selectedKey?: number;
+  selectedKeys?: number[];
+  isListening?: boolean;
+  layerHighlightEnabled?: boolean;
   keyColors?: number[][];
+  onKeyClick?: (e: T, idx: number) => void;
   onKeycapPointerDown?: (e: T, idx: number) => void;
   onKeycapPointerOver?: (e: T, idx: number) => void;
   width: number;
@@ -49,11 +54,16 @@ export type KeyGroupProps<T> = {
   selectable?: boolean;
   keys: VIAKey[];
   matrixKeycodes: number[];
+  baseMatrixKeycodes?: number[];
   definition: VIADefinitionV2 | VIADefinitionV3;
   mode: DisplayMode;
   pressedKeys?: TestKeyState[];
   keyColors?: number[][];
   selectedKey?: number;
+  selectedKeys?: number[];
+  isListening?: boolean;
+  layerHighlightEnabled?: boolean;
+  onKeyClick?: (e: T, idx: number) => void;
   onKeycapPointerDown?: (e: T, idx: number) => void;
   onKeycapPointerOver?: (e: T, idx: number) => void;
 };
@@ -87,6 +97,11 @@ export type KeycapSharedProps<T> = {
   mode: DisplayMode;
   key: string;
   skipFontCheck: boolean;
+  isTransparent?: boolean;
+  isOverride?: boolean;
+  isListening?: boolean;
+  layerHighlight?: boolean;
+  underglowColor?: string;
 } & Omit<KeyCoords<T>, 'meshKey'>;
 
 export type TwoStringKeycapProps = {

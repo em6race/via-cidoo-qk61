@@ -57,6 +57,8 @@ type KeymapState = {
   numberOfLayers: number;
   selectedLayerIndex: number;
   selectedKey: number | null;
+  selectedKeys: number[];
+  isListening: boolean;
   configureKeyboardIsSelectable: boolean;
   selectedPaletteColor: [number, number];
 };
@@ -67,6 +69,8 @@ const initialState: KeymapState = {
   numberOfLayers: 4,
   selectedLayerIndex: 0,
   selectedKey: null,
+  selectedKeys: [],
+  isListening: false,
   configureKeyboardIsSelectable: false,
   selectedPaletteColor: [0, 0],
 };
@@ -113,12 +117,57 @@ const keymapSlice = createSlice({
     },
     setLayer: (state, action: PayloadAction<number>) => {
       state.selectedLayerIndex = action.payload;
+      state.isListening = false;
     },
     clearSelectedKey: (state) => {
       state.selectedKey = null;
+      state.selectedKeys = [];
+      state.isListening = false;
     },
     updateSelectedKey: (state, action: PayloadAction<number | null>) => {
-      state.selectedKey = action.payload;
+      const idx = action.payload;
+      state.selectedKey = idx;
+      state.selectedKeys = idx === null ? [] : [idx];
+      if (idx === null) {
+        state.isListening = false;
+      }
+    },
+    setKeySelection: (
+      state,
+      action: PayloadAction<{
+        keys: number[];
+        primary?: number | null;
+        listening?: boolean;
+      }>,
+    ) => {
+      const unique = Array.from(new Set(action.payload.keys)).filter(
+        (n) => Number.isInteger(n) && n >= 0,
+      );
+      state.selectedKeys = unique;
+      state.selectedKey =
+        action.payload.primary !== undefined
+          ? action.payload.primary
+          : unique.length > 0
+            ? unique[unique.length - 1]
+            : null;
+      if (action.payload.listening !== undefined) {
+        state.isListening = action.payload.listening && unique.length > 0;
+      } else if (unique.length === 0) {
+        state.isListening = false;
+      }
+    },
+    toggleSelectedKey: (state, action: PayloadAction<number>) => {
+      const idx = action.payload;
+      const exists = state.selectedKeys.includes(idx);
+      const next = exists
+        ? state.selectedKeys.filter((k) => k !== idx)
+        : [...state.selectedKeys, idx];
+      state.selectedKeys = next;
+      state.selectedKey = next.length > 0 ? next[next.length - 1] : null;
+      state.isListening = false;
+    },
+    setListening: (state, action: PayloadAction<boolean>) => {
+      state.isListening = action.payload && state.selectedKeys.length > 0;
     },
     saveKeymapSuccess: (
       state,
@@ -193,6 +242,8 @@ const keymapSlice = createSlice({
   extraReducers: (builder) => {
     builder.addCase(selectDevice, (state) => {
       state.selectedKey = null;
+      state.selectedKeys = [];
+      state.isListening = false;
     });
   },
 });
@@ -204,6 +255,9 @@ export const {
   clearSelectedKey,
   setKey,
   updateSelectedKey,
+  setKeySelection,
+  toggleSelectedKey,
+  setListening,
   saveKeymapSuccess,
   setConfigureKeyboardIsSelectable,
   setSelectedPaletteColor,
@@ -308,6 +362,46 @@ export const updateKey =
 
     await api.setKey(selectedLayerIndex, row, col, value);
     dispatch(setKey({keymapIndex, value, devicePath: path}));
+  };
+
+export const updateKeysBatch =
+  (keyIndices: number[], value: number): AppThunk =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const keys = getSelectedKeyDefinitions(state);
+    const connectedDevice = getSelectedConnectedDevice(state);
+    const selectedDefinition = getSelectedDefinition(state);
+    const rawLayers = getSelectedRawLayers(state);
+    const selectedLayerIndex = getSelectedLayerIndex(state);
+    const unique = Array.from(new Set(keyIndices)).filter(
+      (idx) => keys && idx >= 0 && idx < keys.length,
+    );
+    if (
+      !connectedDevice ||
+      !keys ||
+      !selectedDefinition ||
+      !rawLayers[selectedLayerIndex] ||
+      unique.length === 0
+    ) {
+      return;
+    }
+
+    if (unique.length === 1) {
+      await dispatch(updateKey(unique[0], value));
+      return;
+    }
+
+    const {cols} = selectedDefinition.matrix;
+    const nextLayer = [...rawLayers[selectedLayerIndex].keymap];
+    unique.forEach((idx) => {
+      const {row, col} = keys[idx];
+      nextLayer[row * cols + col] = value;
+    });
+
+    const nextKeymap = rawLayers.map((layer, idx) =>
+      idx === selectedLayerIndex ? nextLayer : [...layer.keymap],
+    );
+    await dispatch(saveRawKeymapToDevice(nextKeymap, connectedDevice, true));
   };
 
 export const swapKeys =
@@ -475,6 +569,8 @@ export const resetOfflineLayerToDefault =
 export const getConfigureKeyboardIsSelectable = (state: RootState) =>
   state.keymap.configureKeyboardIsSelectable;
 export const getSelectedKey = (state: RootState) => state.keymap.selectedKey;
+export const getSelectedKeys = (state: RootState) => state.keymap.selectedKeys;
+export const getIsListening = (state: RootState) => state.keymap.isListening;
 export const getRawDeviceMap = (state: RootState) => state.keymap.rawDeviceMap;
 export const getNumberOfLayers = (state: RootState) =>
   state.keymap.numberOfLayers;

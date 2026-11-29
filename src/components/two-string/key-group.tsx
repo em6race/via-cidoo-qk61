@@ -60,8 +60,16 @@ export const KeyGroup: React.FC<KeyGroupProps<React.MouseEvent>> = (props) => {
   ]);
   const labels = useMemo(() => {
     return getLabels(props, macroExpressions, basicKeyToByte, byteToKey, keycodeLUT);
-  }, [keys, props.matrixKeycodes, macros, props.definition, keycodeLUT]);
+  }, [
+    keys,
+    props.matrixKeycodes,
+    props.baseMatrixKeycodes,
+    macros,
+    props.definition,
+    keycodeLUT,
+  ]);
   const {width, height} = calculateKeyboardFrameDimensions(keys);
+  const selectedKeysKey = (props.selectedKeys || []).join(',');
   const elems = useMemo(() => {
     return props.keys.map((k, i) => {
       const {key, ...sharedProps} = getKeycapSharedProps(
@@ -80,6 +88,9 @@ export const KeyGroup: React.FC<KeyGroupProps<React.MouseEvent>> = (props) => {
   }, [
     keys,
     selectedKeyIndex,
+    selectedKeysKey,
+    props.isListening,
+    props.layerHighlightEnabled,
     labels,
     props.pressedKeys,
     props.selectable,

@@ -22,19 +22,20 @@ export const KeyboardCanvas: React.FC<KeyboardCanvasProps<React.MouseEvent>> = (
   );
   const containerHeight = containerDimensions?.height || 0;
   const containerWidth = containerDimensions?.width || 0;
-  const minPadding = 35;
+  const pureWidth =
+    (CSSVarObject.keyWidth + CSSVarObject.keyXSpacing) * width -
+    CSSVarObject.keyXSpacing +
+    CSSVarObject.insideBorder * 3;
+  const pureHeight =
+    (CSSVarObject.keyHeight + CSSVarObject.keyYSpacing) * height -
+    CSSVarObject.keyYSpacing +
+    CSSVarObject.insideBorder * 3;
   const computedRatio =
     containerWidth > 0 && containerHeight > 0
       ? Math.min(
-          1,
-          containerWidth /
-            ((CSSVarObject.keyWidth + CSSVarObject.keyXSpacing) * width -
-              CSSVarObject.keyXSpacing +
-              minPadding * 2),
-          containerHeight /
-            ((CSSVarObject.keyHeight + CSSVarObject.keyYSpacing) * height -
-              CSSVarObject.keyYSpacing +
-              minPadding * 2),
+          1.75,
+          (containerWidth - 28) / pureWidth,
+          (containerHeight - 28) / pureHeight,
         )
       : 1;
   const ratio = computedRatio > 0 ? computedRatio : 1;
@@ -43,8 +44,14 @@ export const KeyboardCanvas: React.FC<KeyboardCanvasProps<React.MouseEvent>> = (
     <div
       style={{
         transform: `scale(${ratio}, ${ratio})`,
+        transformOrigin: 'center center',
         opacity: shouldHide ? 0 : 1,
-        position: 'absolute',
+        position: 'relative',
+        width: pureWidth,
+        height: pureHeight,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         pointerEvents: shouldHide ? 'none' : 'all',
       }}
     >

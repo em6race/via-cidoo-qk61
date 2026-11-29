@@ -14,7 +14,9 @@ import {
 } from 'src/components/panes/configure-panes/custom/menu-generator';
 import {
   KeyboardAPI,
+  type StudioComboSlot,
   type StudioHardwareTelemetry,
+  type StudioTapDanceSlot,
   UISyncCustomMenuCommandTarget,
   UISyncRequest,
   UISyncRequestType,
@@ -36,7 +38,13 @@ import {
 } from './devicesSlice';
 import type {AppThunk, RootState} from './index';
 import {getSelectedFirmwareVersion} from './firmwareSlice';
-import {getPerKeyPattern} from './settingsSlice';
+import {
+  getPerKeyPattern,
+  importBehaviorConfig,
+  setBehaviorTiming,
+  setComboSlotLocal,
+  setTapDanceSlotLocal,
+} from './settingsSlice';
 import {isOfflineDevicePath, saveOfflineDraft} from 'src/utils/offline-studio';
 import type {LightingScene} from 'src/utils/studio-metadata';
 import type {RgbTuple} from 'src/utils/qk61-led-map';
@@ -154,11 +162,107 @@ export const fetchStudioTelemetry =
     try {
       const telemetry = await api.getStudioTelemetry();
       dispatch(setStudioTelemetry({devicePath: device.path, telemetry}));
+      if (telemetry?.v3Supported) {
+        dispatch(
+          setBehaviorTiming({
+            tappingTermMs: telemetry.tappingTermMs,
+            comboTermMs: telemetry.comboTermMs,
+          }),
+        );
+      }
       return telemetry;
     } catch {
       dispatch(setStudioTelemetry({devicePath: device.path, telemetry: null}));
       return null;
     }
+  };
+
+export const loadStudioBehaviorsFromDevice =
+  (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return false;
+    }
+    const telemetry = await api.getStudioTelemetry();
+    if (!telemetry?.v3Supported) {
+      return false;
+    }
+    const tdList: StudioTapDanceSlot[] = [];
+    const comboList: StudioComboSlot[] = [];
+    for (let i = 0; i < 8; i++) {
+      const td = await api.getStudioTapDanceSlot(i);
+      if (td) tdList.push(td);
+      const combo = await api.getStudioComboSlot(i);
+      if (combo) comboList.push(combo);
+    }
+    dispatch(
+      importBehaviorConfig({
+        tappingTermMs: telemetry.tappingTermMs,
+        comboTermMs: telemetry.comboTermMs,
+        ...(tdList.length === 8 ? {tapDanceSlots: tdList} : {}),
+        ...(comboList.length === 8 ? {comboSlots: comboList} : {}),
+      }),
+    );
+    return true;
+  };
+
+export const syncBehaviorTimingToDevice =
+  (tappingTermMs: number, comboTermMs: number): AppThunk<Promise<boolean>> =>
+  async (dispatch, getState) => {
+    dispatch(setBehaviorTiming({tappingTermMs, comboTermMs}));
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return false;
+    }
+    const telemetry = getSelectedStudioTelemetry(state);
+    if (!telemetry?.v3Supported) {
+      return false;
+    }
+    await api.setStudioTiming(tappingTermMs, comboTermMs);
+    await dispatch(fetchStudioTelemetry());
+    return true;
+  };
+
+export const syncTapDanceSlotToDevice =
+  (slotCfg: StudioTapDanceSlot): AppThunk<Promise<boolean>> =>
+  async (dispatch, getState) => {
+    dispatch(setTapDanceSlotLocal(slotCfg));
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return false;
+    }
+    const telemetry = getSelectedStudioTelemetry(state);
+    if (!telemetry?.v3Supported) {
+      return false;
+    }
+    const ok = await api.setStudioTapDanceSlot(slotCfg);
+    if (ok) await dispatch(fetchStudioTelemetry());
+    return ok;
+  };
+
+export const syncComboSlotToDevice =
+  (slotCfg: StudioComboSlot): AppThunk<Promise<boolean>> =>
+  async (dispatch, getState) => {
+    dispatch(setComboSlotLocal(slotCfg));
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return false;
+    }
+    const telemetry = getSelectedStudioTelemetry(state);
+    if (!telemetry?.v3Supported) {
+      return false;
+    }
+    const ok = await api.setStudioComboSlot(slotCfg);
+    if (ok) await dispatch(fetchStudioTelemetry());
+    return ok;
   };
 
 export const setStudioHardwareOption =

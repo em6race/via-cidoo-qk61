@@ -66,7 +66,7 @@ const paintKeycapLabel = (
 
   context.scale(dpi, dpi);
   const fontFamily =
-    'Fira Sans, Arial Rounded MT, Arial Rounded MT Bold, Arial';
+    'Inter, Fira Sans, Arial Rounded MT, Arial Rounded MT Bold, sans-serif';
   // Margins from face edge to where text is drawn
   const topLabelMargin = {x: 4, y: 4};
   const bottomLabelMargin = {x: 4, y: 4};
@@ -250,16 +250,20 @@ export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
   const wasPressed = keyState === TestKeyState.KeyUp;
   const keycapColor =
     DisplayMode.Test === mode
-      ? pressedState === KeycapState.Unpressed
-        ? wasPressed
-          ? 'mediumvioletred'
-          : 'lightgrey'
-        : 'mediumvioletred'
-      : pressedState === KeycapState.Unpressed
-      ? 'lightgrey'
-      : 'lightgrey';
+      ? pressedState === KeycapState.Pressed
+        ? '#3b82f6'
+        : wasPressed
+          ? '#10b981'
+          : 'transparent'
+      : 'transparent';
   const keycapOpacity =
-    pressedState === KeycapState.Unpressed ? (wasPressed ? 0.4 : 0) : 0.6;
+    DisplayMode.Test === mode
+      ? pressedState === KeycapState.Pressed
+        ? 0.65
+        : wasPressed
+          ? 0.28
+          : 0
+      : 0;
 
   const [onClick, onPointerOver, onPointerOut, onPointerDown] = useMemo(() => {
     const noop = () => {};
@@ -352,6 +356,7 @@ export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
   ) : (
     <>
       <KeycapContainer
+        data-key-index={idx}
         onClick={onClick}
         onPointerDown={onPointerDown}
         onPointerOver={onPointerOver}
@@ -375,15 +380,13 @@ export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
       >
         <GlowContainer
           $selected={selected}
+          $listening={Boolean(props.isListening)}
+          $layerHighlight={Boolean(props.layerHighlight)}
+          $underglowColor={props.underglowColor}
           style={{
-            animation: disabled
-              ? 'initial' // This prevents the hover animation from firing when the keycap can't be interacted with
-              : selected
-              ? '.75s infinite alternate select-glow'
-              : '',
-            background: getDarkenedColor(props.color.c, 0.8),
+            background: getDarkenedColor(props.color.c, 0.72),
             transform: `perspective(100px) translateZ(${keycapZ}px)`,
-            borderRadius: 3,
+            borderRadius: 6,
             width:
               textureWidth * CSSVarObject.keyXPos - CSSVarObject.keyXSpacing,
             height:
@@ -395,41 +398,77 @@ export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
               style={{
                 background: keycapColor,
                 opacity: keycapOpacity,
+                borderRadius: 5,
               }}
             ></TestOverlay>
           ) : null}
+          {props.isOverride && (
+            <OverrideDot aria-hidden="true" />
+          )}
           <CanvasContainer
             style={{
-              borderRadius: 4,
+              borderRadius: 5,
               background: props.color.c,
               height: '100%',
+              opacity: props.isTransparent ? 0.35 : 1,
+              border: props.isTransparent
+                ? '1px dashed rgba(255, 255, 255, 0.14)'
+                : '1px solid rgba(255, 255, 255, 0.06)',
+              boxShadow:
+                'inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.25)',
             }}
           >
             <canvas ref={canvasRef} style={{}} />
           </CanvasContainer>
         </GlowContainer>
-        {(macroData || overflowsTexture) && (
+        {(macroData || overflowsTexture || props.isOverride || props.isTransparent) &&
+        label?.tooltipLabel ? (
           <TooltipContainer $rotate={rotation[2]}>
             <Keycap2DTooltip>
               {macroData || (label && label.tooltipLabel)}
             </Keycap2DTooltip>
           </TooltipContainer>
-        )}
+        ) : null}
       </KeycapContainer>
     </>
   );
 }, shallowEqual);
 
-const GlowContainer = styled.div<{$selected: boolean}>`
+const OverrideDot = styled.span`
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color_accent, #3b82f6);
+  pointer-events: none;
+  z-index: 2;
+`;
+
+const GlowContainer = styled.div<{
+  $selected: boolean;
+  $listening?: boolean;
+  $layerHighlight?: boolean;
+  $underglowColor?: string;
+}>`
+  position: relative;
   box-sizing: border-box;
-  padding: 2px 6px 10px 6px;
-  transition: transform 0.2s ease-out;
-  box-shadow: inset -1px -1px 0 rgb(0 0 0 / 20%),
-    inset 1px 1px 0 rgb(255 255 255 / 20%);
-  animation: ${(p) =>
-    p.$selected ? '.75s infinite alternate select-glow' : 'initial'};
+  padding: 2px 5px 8px 5px;
+  transition: transform 0.14s ease-out, box-shadow 0.14s ease-out,
+    outline-color 0.14s ease-out;
+  box-shadow: ${(p) =>
+    p.$listening
+      ? '0 0 0 2px #60a5fa, 0 0 14px rgba(59, 130, 246, 0.45), 0 4px 10px rgba(0,0,0,0.45)'
+      : p.$selected
+        ? '0 0 0 2px #3b82f6, 0 4px 10px rgba(0,0,0,0.45)'
+        : p.$layerHighlight
+          ? '0 0 0 1.5px rgba(96, 165, 250, 0.72), 0 0 12px rgba(59, 130, 246, 0.35)'
+          : p.$underglowColor
+            ? `0 2px 10px ${p.$underglowColor}55, inset 0 1px 0 rgba(255,255,255,0.10)`
+            : '0 3px 6px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.10)'};
+
   &:hover {
-    transform: perspective(100px) translateZ(-5px);
-    animation: 0.5s 1 forwards select-glow;
+    transform: perspective(100px) translateZ(-3px);
   }
 `;

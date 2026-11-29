@@ -1,14 +1,10 @@
-import {KeyColorType} from '@the-via/reader';
 import React from 'react';
 import {useMemo} from 'react';
 import {shallowEqual} from 'react-redux';
 import {useAppSelector} from 'src/store/hooks';
 import {getSelectedCustomMenuData} from 'src/store/menusSlice';
-import {
-  getLiveRgbPreviewEnabled,
-  getSelectedTheme,
-} from 'src/store/settingsSlice';
-import {getDarkenedColor, hsToRgb} from 'src/utils/color-math';
+import {getLiveRgbPreviewEnabled} from 'src/store/settingsSlice';
+import {hsToRgb} from 'src/utils/color-math';
 import {CSSVarObject} from 'src/utils/keyboard-rendering';
 import styled, {css, keyframes} from 'styled-components';
 
@@ -130,10 +126,9 @@ export const CaseInsideBorder = 10;
 
 export const Case = React.memo(
   (props: {width: number; height: number; showRgbPreview?: boolean}) => {
-    const theme = useAppSelector(getSelectedTheme);
     const selectedCustomMenuData = useAppSelector(getSelectedCustomMenuData);
     const liveRgbPreviewEnabled = useAppSelector(getLiveRgbPreviewEnabled);
-    const outsideColor = useMemo(() => theme[KeyColorType.Accent].c, [theme]);
+    const outsideColor = '#171C26';
     const properWidth =
       props.width * CSSVarObject.keyXPos - CSSVarObject.keyXSpacing;
     const properHeight =
@@ -145,9 +140,7 @@ export const Case = React.memo(
       properHeight + insideBorder,
       properHeight + insideBorder * 3,
     ];
-    const [stp1, stp2, stp3] = [0.15, 0.25, 0.2].map((num) =>
-      getDarkenedColor(outsideColor, num),
-    );
+    const [stp1, stp2, stp3] = ['#0D1016', '#0A0C11', '#0D1016'];
 
     const rgbPreview = useMemo(() => {
       if (
@@ -214,10 +207,12 @@ export const Case = React.memo(
 
     const outerBoxShadow =
       rgbPreview && rgbPreview.blAlpha > 0
-        ? `0 0 ${Math.round(16 + 18 * rgbPreview.blAlpha)}px rgba(${
+        ? `0 0 ${Math.round(14 + 16 * rgbPreview.blAlpha)}px rgba(${
             rgbPreview.blRgb
-          }, ${(0.28 * rgbPreview.blAlpha).toFixed(2)}), var(--box-shadow-keyboard)`
-        : 'var(--box-shadow-keyboard)';
+          }, ${(0.24 * rgbPreview.blAlpha).toFixed(
+            2,
+          )}), 0 18px 40px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08)`
+        : '0 18px 40px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08)';
 
     return (
       <CaseGroup>
@@ -226,7 +221,8 @@ export const Case = React.memo(
           width={outsideWidth}
           height={outsideHeight}
           style={{
-            borderRadius: 8,
+            borderRadius: 12,
+            border: '1px solid rgba(255, 255, 255, 0.09)',
             boxShadow: outerBoxShadow,
           }}
         ></OuterCase>

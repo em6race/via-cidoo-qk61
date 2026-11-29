@@ -489,7 +489,12 @@ export const getLabel = (
         label === 'MO(2)' ? 'Fn · Win Fn Layer (MO(2))' : 'Fn · Mac Fn Layer (MO(3))';
       label = 'Fn';
     } else if (keycodeByte === 0x7e40) {
-      tooltipLabel = 'FACEIT Snap Tap (SOCD · Last Input Priority)';
+      label = 'SNAP';
+      tooltipLabel = 'Snap Tap (SOCD · Last Input Priority)';
+    } else if (keycodeByte >= 0x7e41 && keycodeByte <= 0x7e48) {
+      const tdNum = keycodeByte - 0x7e40;
+      label = `TD${tdNum}`;
+      tooltipLabel = `Tap Dance Slot ${tdNum}`;
     }
   }
   let macroExpression: string | undefined;

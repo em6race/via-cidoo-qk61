@@ -225,7 +225,26 @@ const enum StudioValueId {
   LIVE_SYNC = 0x09,
   SNAP_TAP = 0x0a,
   SNAP_TAP_COLOR = 0x0b,
+  TIMING = 0x0c,
+  TD_SLOT = 0x0d,
+  COMBO_SLOT = 0x0e,
   BOOTLOADER = 0x7e,
+}
+
+export interface StudioTapDanceSlot {
+  slot: number;
+  enabled: boolean;
+  tap: number;
+  hold: number;
+  doubleTap: number;
+}
+
+export interface StudioComboSlot {
+  slot: number;
+  enabled: boolean;
+  keyA: number;
+  keyB: number;
+  output: number;
 }
 
 export interface StudioHardwareTelemetry {
@@ -250,6 +269,11 @@ export interface StudioHardwareTelemetry {
   snapTapEnabled: boolean;
   snapTapAxes: number; // bit 0 = A/D, bit 1 = W/S (default 3)
   snapTapColor: [number, number, number];
+  v3Supported: boolean;
+  tappingTermMs: number;
+  comboTermMs: number;
+  tdActiveMask: number;
+  comboActiveMask: number;
 }
 
 export class KeyboardAPI {
@@ -613,7 +637,10 @@ export class KeyboardAPI {
       ) {
         return null;
       }
-      const snapTapSupported = (res[25] ?? 0) >= 1;
+      const capByte = res[25] ?? 0;
+      const snapTapSupported = capByte >= 1;
+      const v3Supported = capByte >= 2;
+      const tappingRaw = ((res[26] ?? 0) << 8) | (res[27] ?? 0);
       return {
         supported: true,
         batteryPct: res[4] ?? 0,
@@ -639,6 +666,11 @@ export class KeyboardAPI {
         snapTapColor: snapTapSupported
           ? [res[22] ?? 255, res[23] ?? 68, res[24] ?? 0]
           : [255, 68, 0],
+        v3Supported,
+        tappingTermMs: v3Supported && tappingRaw > 0 ? tappingRaw : 200,
+        comboTermMs: v3Supported && (res[28] ?? 0) > 0 ? res[28] : 45,
+        tdActiveMask: v3Supported ? (res[29] ?? 0) : 0,
+        comboActiveMask: v3Supported ? (res[30] ?? 0) : 0,
       };
     } catch {
       return null;
@@ -721,6 +753,121 @@ export class KeyboardAPI {
         clamp(rgb[2]),
       ],
       'STUDIO_SNAP_TAP_COLOR',
+      false,
+    );
+    return res[0] === APICommand.CUSTOM_MENU_SET_VALUE;
+  }
+
+  async setStudioTiming(
+    tappingTermMs: number,
+    comboTermMs = 45,
+  ): Promise<{tappingTermMs: number; comboTermMs: number}> {
+    const tap = Math.max(80, Math.min(500, Math.round(tappingTermMs)));
+    const combo = Math.max(20, Math.min(120, Math.round(comboTermMs)));
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [
+        STUDIO_CHANNEL,
+        StudioValueId.TIMING,
+        (tap >> 8) & 0xff,
+        tap & 0xff,
+        combo & 0xff,
+      ],
+      'STUDIO_SET_TIMING',
+      false,
+    );
+    if (res[0] === APICommand.CUSTOM_MENU_SET_VALUE) {
+      return {
+        tappingTermMs: ((res[3] ?? 0) << 8) | (res[4] ?? 0) || tap,
+        comboTermMs: res[5] || combo,
+      };
+    }
+    return {tappingTermMs: tap, comboTermMs: combo};
+  }
+
+  async getStudioTapDanceSlot(slot: number): Promise<StudioTapDanceSlot | null> {
+    if (slot < 0 || slot >= 8) return null;
+    try {
+      const res = await this.hidCommand(
+        APICommand.CUSTOM_MENU_GET_VALUE,
+        [STUDIO_CHANNEL, StudioValueId.TD_SLOT, slot],
+        'STUDIO_GET_TD',
+        false,
+      );
+      if (res[0] !== APICommand.CUSTOM_MENU_GET_VALUE) return null;
+      return {
+        slot,
+        enabled: Boolean(res[4]),
+        tap: ((res[5] ?? 0) << 8) | (res[6] ?? 0),
+        hold: ((res[7] ?? 0) << 8) | (res[8] ?? 0),
+        doubleTap: ((res[9] ?? 0) << 8) | (res[10] ?? 0),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async setStudioTapDanceSlot(slotCfg: StudioTapDanceSlot): Promise<boolean> {
+    const {slot, enabled, tap, hold, doubleTap} = slotCfg;
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [
+        STUDIO_CHANNEL,
+        StudioValueId.TD_SLOT,
+        slot & 0x07,
+        enabled ? 1 : 0,
+        (tap >> 8) & 0xff,
+        tap & 0xff,
+        (hold >> 8) & 0xff,
+        hold & 0xff,
+        (doubleTap >> 8) & 0xff,
+        doubleTap & 0xff,
+      ],
+      'STUDIO_SET_TD',
+      false,
+    );
+    return res[0] === APICommand.CUSTOM_MENU_SET_VALUE;
+  }
+
+  async getStudioComboSlot(slot: number): Promise<StudioComboSlot | null> {
+    if (slot < 0 || slot >= 8) return null;
+    try {
+      const res = await this.hidCommand(
+        APICommand.CUSTOM_MENU_GET_VALUE,
+        [STUDIO_CHANNEL, StudioValueId.COMBO_SLOT, slot],
+        'STUDIO_GET_COMBO',
+        false,
+      );
+      if (res[0] !== APICommand.CUSTOM_MENU_GET_VALUE) return null;
+      return {
+        slot,
+        enabled: Boolean(res[4]),
+        keyA: ((res[5] ?? 0) << 8) | (res[6] ?? 0),
+        keyB: ((res[7] ?? 0) << 8) | (res[8] ?? 0),
+        output: ((res[9] ?? 0) << 8) | (res[10] ?? 0),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async setStudioComboSlot(slotCfg: StudioComboSlot): Promise<boolean> {
+    const {slot, enabled, keyA, keyB, output} = slotCfg;
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [
+        STUDIO_CHANNEL,
+        StudioValueId.COMBO_SLOT,
+        slot & 0x07,
+        enabled ? 1 : 0,
+        (keyA >> 8) & 0xff,
+        keyA & 0xff,
+        (keyB >> 8) & 0xff,
+        keyB & 0xff,
+        (output >> 8) & 0xff,
+        output & 0xff,
+      ],
+      'STUDIO_SET_COMBO',
       false,
     );
     return res[0] === APICommand.CUSTOM_MENU_SET_VALUE;

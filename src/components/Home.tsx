@@ -143,16 +143,17 @@ export const Home: React.FC<HomeProps> = (props) => {
             color="var(--color_error)"
           />
         </UsbErrorIcon>
-        <UsbErrorHeading>Потрібен HTTPS або підтримуваний браузер (WebHID)</UsbErrorHeading>
+        <UsbErrorHeading>
+          {t('Requires HTTPS or WebHID Browser (Chrome / Edge)')}
+        </UsbErrorHeading>
         <p>
-          WebHID працює лише у Chrome або Edge через захищене з’єднання{' '}
-          <strong>HTTPS</strong> (або <code>localhost</code>). Переконайтеся, що
-          відкрили сторінку по <code>https://</code> у Chrome / Edge.{' '}
+          WebHID requires Chrome or Edge over{' '}
+          <strong>HTTPS</strong> / <code>localhost</code>.{' '}
           <UsbErrorWebHIDLink
             href="https://caniuse.com/?search=webhid"
             target="_blank"
           >
-            Сумісність WebHID
+            WebHID Compatibility
           </UsbErrorWebHIDLink>
         </p>
       </UsbError>

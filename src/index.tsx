@@ -19,20 +19,24 @@ i18n
   .use(initReactI18next)
   .use(resourcesToBackend((lng: string) => import(`./locales/${lng}.json`)))
   .init({
+    supportedLngs: ['en', 'uk'],
+    nonExplicitSupportedLngs: true,
+    load: 'languageOnly',
     fallbackLng: 'en',
+    detection: {
+      order: ['localStorage', 'navigator'],
+      caches: ['localStorage'],
+    },
     debug: false,
     interpolation: {
       escapeValue: false,
     },
   });
 
-const {MODE} = import.meta.env;
-
 const elem = document.getElementById('root');
 if (elem) {
   const root = createRoot(elem);
-  const themeMode = getThemeModeFromStore();
   root.render(<Root />);
-  document.documentElement.dataset['themeMode'] = themeMode;
-  updateCSSVariables(getThemeNameFromStore() as keyof typeof THEMES, themeMode);
+  document.documentElement.dataset['themeMode'] = 'dark';
+  updateCSSVariables(getThemeNameFromStore() as keyof typeof THEMES, 'dark');
 }

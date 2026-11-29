@@ -73,6 +73,21 @@ export function getKeycapSharedProps<T>(
     onPointerOver,
   } = keysKeys.coords[i];
   const isEncoder = k['ei'] !== undefined;
+  const selectedSet =
+    props.selectedKeys && props.selectedKeys.length > 0
+      ? new Set(props.selectedKeys)
+      : selectedKeyIndex !== null
+        ? new Set([selectedKeyIndex])
+        : new Set<number>();
+  const kc = props.matrixKeycodes[i];
+  const hasSecondaryBase = Boolean(
+    props.baseMatrixKeycodes && props.baseMatrixKeycodes.length > i,
+  );
+  const isTransparent = kc === 0x0001 || kc === 0x0000;
+  const isOverride =
+    hasSecondaryBase && kc !== 0x0001 && kc !== 0x0000;
+  const isLayerHighlighted =
+    Boolean(props.layerHighlightEnabled) && kc !== 0x0001 && kc !== 0x0000;
   return {
     mode: props.mode,
     position: position,
@@ -87,7 +102,12 @@ export function getKeycapSharedProps<T>(
     onPointerOver: onPointerOver,
     keyState: props.pressedKeys ? props.pressedKeys[i] : -1,
     disabled: !props.selectable,
-    selected: i === selectedKeyIndex,
+    selected: selectedSet.has(i),
+    isTransparent,
+    isOverride,
+    isListening: Boolean(props.isListening) && selectedSet.has(i),
+    layerHighlight: isLayerHighlighted,
+    underglowColor: props.keyColors ? color?.c : undefined,
     idx: idx,
     label: labels[i],
     onClick: onClick,
@@ -111,17 +131,57 @@ export function getLabels<T>(
 ) {
   return !props.matrixKeycodes.length
     ? []
-    : props.keys.map((k, i) =>
-        getLabel(
-          props.matrixKeycodes[i],
+    : props.keys.map((k, i) => {
+        const currentByte = props.matrixKeycodes[i];
+        if (currentByte === 0x0000) {
+          return {
+            label: '—',
+            centerLabel: '—',
+            tooltipLabel: 'Disabled (None)',
+            key: 'disabled-none',
+            size: 1.0,
+            offset: [0, 0] as [number, number],
+          };
+        }
+        if (currentByte === 0x0001) {
+          const fallbackByte = props.baseMatrixKeycodes?.[i];
+          if (fallbackByte && fallbackByte !== 0x0001 && fallbackByte !== 0x0000) {
+            const baseLabel = getLabel(
+              fallbackByte,
+              k.w,
+              macroExpressions,
+              props.definition,
+              basicKeyToByte,
+              byteToKey,
+              keycodeLUT,
+            );
+            if (baseLabel && typeof baseLabel === 'object') {
+              return {
+                ...baseLabel,
+                tooltipLabel: `${baseLabel.tooltipLabel || baseLabel.label || ''} (Inherited)`,
+                key: `trns-${baseLabel.key}`,
+              };
+            }
+          }
+          return {
+            label: 'TRNS',
+            centerLabel: 'TRNS',
+            tooltipLabel: 'Transparent (Inherit Base Layer)',
+            key: 'trns-fallback',
+            size: 0.72,
+            offset: [0, 0] as [number, number],
+          };
+        }
+        return getLabel(
+          currentByte,
           k.w,
           macroExpressions,
           props.definition,
           basicKeyToByte,
           byteToKey,
           keycodeLUT,
-        ),
-      );
+        );
+      });
 }
 
 export function getKeysKeys<T>(
@@ -177,7 +237,11 @@ export function getKeysKeys<T>(
         idx: i,
         onClick: (evt: any, idx: number) => {
           evt.stopPropagation();
-          dispatch(updateSelectedKey(idx));
+          if (props.onKeyClick) {
+            props.onKeyClick(evt, idx);
+          } else {
+            dispatch(updateSelectedKey(idx));
+          }
         },
         onPointerDown: props.onKeycapPointerDown,
         onPointerOver: props.onKeycapPointerOver,

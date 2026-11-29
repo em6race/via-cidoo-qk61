@@ -12,7 +12,13 @@ function getQk61IndexByEvent(evt: KeyboardEvent): number {
   if (!code) return -1;
   try {
     const byte = getByteForCode(code, v12BasicKeyToByte);
-    return QK61_TEST_KEYCODES.indexOf(byte);
+    const direct = QK61_TEST_KEYCODES.indexOf(byte);
+    if (direct !== -1) return direct;
+    // Key 0 in QK61 default map is KC_GESC (0x7c16), while browser emits Escape -> KC_ESC (0x0029)
+    if (byte === v12BasicKeyToByte.KC_ESC) {
+      return 0;
+    }
+    return -1;
   } catch {
     return -1;
   }

@@ -19,20 +19,45 @@ import {
   saveStudioMetadata,
   StudioMetadata,
 } from 'src/utils/studio-metadata';
+import {
+  getStoredActiveProfileId,
+  loadStudioBehaviors,
+  loadStudioProfiles,
+  saveStudioBehaviors,
+  saveStudioProfiles,
+  setStoredActiveProfileId,
+  type StudioBehaviorConfig,
+  type StudioProfile,
+} from 'src/utils/studio-profiles';
+import type {StudioComboSlot, StudioTapDanceSlot} from 'src/utils/keyboard-api';
 import type {RgbTuple} from 'src/utils/qk61-led-map';
+
+const STUDIO_KEYCAP_THEME = {
+  alpha: {c: '#1E232E', t: '#F3F4F6'},
+  mod: {c: '#161A23', t: '#9CA3AF'},
+  accent: {c: '#262E3F', t: '#F3F4F6'},
+};
 
 // TODO: why are these settings mixed? Is it because we only want some of them cached? SHould we rename to "CachedSettings"?
 type SettingsState = Settings & {
   isTestMatrixEnabled: boolean;
   allowGlobalHotKeys: boolean;
+  layerHighlightEnabled: boolean;
   studio: StudioMetadata;
+  behaviors: StudioBehaviorConfig;
+  profiles: StudioProfile[];
+  activeProfileId: string | null;
 };
 
 const initialState: SettingsState = {
   ...getSettings(),
   isTestMatrixEnabled: false,
   allowGlobalHotKeys: false,
+  layerHighlightEnabled: false,
   studio: loadStudioMetadata(),
+  behaviors: loadStudioBehaviors(),
+  profiles: loadStudioProfiles(),
+  activeProfileId: getStoredActiveProfileId(),
 };
 
 const toggleBool = (
@@ -210,6 +235,108 @@ const settingsSlice = createSlice({
       }
       saveStudioMetadata(state.studio);
     },
+    setLayerHighlightEnabled: (state, action: PayloadAction<boolean>) => {
+      state.layerHighlightEnabled = action.payload;
+    },
+    setBehaviorTiming: (
+      state,
+      action: PayloadAction<{tappingTermMs?: number; comboTermMs?: number}>,
+    ) => {
+      if (action.payload.tappingTermMs !== undefined) {
+        state.behaviors.tappingTermMs = Math.max(
+          80,
+          Math.min(500, Math.round(action.payload.tappingTermMs)),
+        );
+      }
+      if (action.payload.comboTermMs !== undefined) {
+        state.behaviors.comboTermMs = Math.max(
+          20,
+          Math.min(120, Math.round(action.payload.comboTermMs)),
+        );
+      }
+      saveStudioBehaviors(state.behaviors);
+    },
+    setTapDanceSlotLocal: (
+      state,
+      action: PayloadAction<StudioTapDanceSlot>,
+    ) => {
+      const idx = action.payload.slot;
+      if (idx >= 0 && idx < state.behaviors.tapDanceSlots.length) {
+        state.behaviors.tapDanceSlots[idx] = {...action.payload};
+        saveStudioBehaviors(state.behaviors);
+      }
+    },
+    setComboSlotLocal: (state, action: PayloadAction<StudioComboSlot>) => {
+      const idx = action.payload.slot;
+      if (idx >= 0 && idx < state.behaviors.comboSlots.length) {
+        state.behaviors.comboSlots[idx] = {...action.payload};
+        saveStudioBehaviors(state.behaviors);
+      }
+    },
+    importBehaviorConfig: (
+      state,
+      action: PayloadAction<Partial<StudioBehaviorConfig>>,
+    ) => {
+      const inc = action.payload;
+      if (typeof inc.tappingTermMs === 'number') {
+        state.behaviors.tappingTermMs = Math.max(
+          80,
+          Math.min(500, Math.round(inc.tappingTermMs)),
+        );
+      }
+      if (typeof inc.comboTermMs === 'number') {
+        state.behaviors.comboTermMs = Math.max(
+          20,
+          Math.min(120, Math.round(inc.comboTermMs)),
+        );
+      }
+      if (Array.isArray(inc.tapDanceSlots)) {
+        state.behaviors.tapDanceSlots = state.behaviors.tapDanceSlots.map(
+          (slotDef, i) => inc.tapDanceSlots?.[i] ?? slotDef,
+        );
+      }
+      if (Array.isArray(inc.comboSlots)) {
+        state.behaviors.comboSlots = state.behaviors.comboSlots.map(
+          (slotDef, i) => inc.comboSlots?.[i] ?? slotDef,
+        );
+      }
+      saveStudioBehaviors(state.behaviors);
+    },
+    upsertStudioProfile: (state, action: PayloadAction<StudioProfile>) => {
+      const idx = state.profiles.findIndex((p) => p.id === action.payload.id);
+      if (idx >= 0) {
+        state.profiles[idx] = action.payload;
+      } else {
+        state.profiles.unshift(action.payload);
+      }
+      state.activeProfileId = action.payload.id;
+      saveStudioProfiles(state.profiles);
+      setStoredActiveProfileId(action.payload.id);
+    },
+    deleteStudioProfile: (state, action: PayloadAction<string>) => {
+      state.profiles = state.profiles.filter((p) => p.id !== action.payload);
+      if (state.activeProfileId === action.payload) {
+        state.activeProfileId = null;
+        setStoredActiveProfileId(null);
+      }
+      saveStudioProfiles(state.profiles);
+    },
+    renameStudioProfile: (
+      state,
+      action: PayloadAction<{id: string; name: string}>,
+    ) => {
+      const target = state.profiles.find((p) => p.id === action.payload.id);
+      const next = action.payload.name.trim();
+      if (target && next) {
+        target.name = next;
+        target.updatedAt = Date.now();
+        saveStudioProfiles(state.profiles);
+      }
+    },
+    setActiveProfileId: (state, action: PayloadAction<string | null>) => {
+      state.activeProfileId = action.payload;
+      setStoredActiveProfileId(action.payload);
+    },
   },
 });
 
@@ -235,6 +362,15 @@ export const {
   setPerKeyPattern,
   setPerKeySingleKey,
   importStudioMetadata,
+  setLayerHighlightEnabled,
+  setBehaviorTiming,
+  setTapDanceSlotLocal,
+  setComboSlotLocal,
+  importBehaviorConfig,
+  upsertStudioProfile,
+  deleteStudioProfile,
+  renameStudioProfile,
+  setActiveProfileId,
 } = settingsSlice.actions;
 
 export default settingsSlice.reducer;
@@ -249,13 +385,13 @@ export const getMacroEditorSettings = (state: RootState) =>
   state.settings.macroEditor;
 export const getTestKeyboardSoundsSettings = (state: RootState) =>
   state.settings.testKeyboardSoundsSettings;
-export const getRenderMode = (state: RootState) =>
-  webGLIsAvailable ? state.settings.renderMode : '2D';
-export const getThemeMode = (state: RootState) => state.settings.themeMode;
+export const getRenderMode = (_state: RootState): '2D' | '3D' => '2D';
+export const getThemeMode = (_state: RootState): 'light' | 'dark' => 'dark';
 export const getThemeName = (state: RootState) => state.settings.themeName;
-export const getSelectedTheme = createSelector(getThemeName, (themeName) => {
-  return THEMES[themeName as keyof typeof THEMES];
-});
+export const getSelectedTheme = createSelector(
+  getThemeName,
+  () => STUDIO_KEYCAP_THEME,
+);
 
 export const getSelectedSRGBTheme = createSelector(
   getSelectedTheme,
@@ -280,3 +416,11 @@ export const getLiveRgbPreviewEnabled = (state: RootState) =>
   state.settings.studio.liveRgbPreviewEnabled;
 export const getPerKeyPattern = (state: RootState) =>
   state.settings.studio.perKeyPattern;
+export const getLayerHighlightEnabled = (state: RootState) =>
+  state.settings.layerHighlightEnabled;
+export const getStudioBehaviors = (state: RootState) =>
+  state.settings.behaviors;
+export const getStudioProfiles = (state: RootState) =>
+  state.settings.profiles;
+export const getActiveProfileId = (state: RootState) =>
+  state.settings.activeProfileId;

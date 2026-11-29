@@ -17,9 +17,18 @@ enum qk_layers {
 
 enum studio_keycodes {
     ST_SNAP = SAFE_RANGE,
+    ST_TD0,
+    ST_TD1,
+    ST_TD2,
+    ST_TD3,
+    ST_TD4,
+    ST_TD5,
+    ST_TD6,
+    ST_TD7,
 };
 
 _Static_assert(ST_SNAP == 0x7E40, "ST_SNAP must match VIA custom keycode 0x7E40");
+_Static_assert(ST_TD0 == 0x7E41 && ST_TD7 == 0x7E48, "ST_TD0..ST_TD7 must occupy 0x7E41..0x7E48");
 
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [_WIN] = LAYOUT_tkl_ansi(
@@ -60,9 +69,14 @@ extern void          via_custom_value_command_kb(uint8_t *data, uint8_t length);
 
 #define QK61_STUDIO_CHANNEL        4
 #define STUDIO_FLASH_MAGIC         0x324B5153UL
-#define STUDIO_FLASH_VERSION       2
+#define STUDIO_FLASH_VERSION_V2    2
+#define STUDIO_FLASH_VERSION       3
 #define STUDIO_FLASH_ADDR          (0x1C000UL - 2UL * 0x200UL) // 0x1BC00 (512B flash page below Keyboard_Info)
 #define STUDIO_ART_LEDS            61
+#define STUDIO_TD_SLOTS            8
+#define STUDIO_COMBO_SLOTS         8
+#define STUDIO_DEFAULT_TAPPING_MS  200
+#define STUDIO_DEFAULT_COMBO_MS    45
 #define STUDIO_FLAG_ART_ENABLED    (1U << 0)
 #define STUDIO_FLAG_SNAP_KEY_BOUND (1U << 1)
 #define STUDIO_FLAG_SNAP_COLOR_SET (1U << 2)
@@ -88,8 +102,27 @@ enum {
     STUDIO_VAL_LIVE_SYNC       = 0x09,
     STUDIO_VAL_SNAP_TAP        = 0x0A,
     STUDIO_VAL_SNAP_TAP_COLOR  = 0x0B,
+    STUDIO_VAL_TIMING          = 0x0C,
+    STUDIO_VAL_TD_SLOT         = 0x0D,
+    STUDIO_VAL_COMBO_SLOT      = 0x0E,
     STUDIO_VAL_BOOTLOADER      = 0x7E,
 };
+
+typedef struct __attribute__((packed)) {
+    uint16_t tap;
+    uint16_t hold;
+    uint16_t dbl;
+    uint8_t  enabled;
+    uint8_t  reserved;
+} studio_td_slot_t;
+
+typedef struct __attribute__((packed)) {
+    uint16_t key_a;
+    uint16_t key_b;
+    uint16_t output;
+    uint8_t  enabled;
+    uint8_t  reserved;
+} studio_combo_slot_t;
 
 typedef struct __attribute__((aligned(4))) {
     uint32_t magic;
@@ -99,9 +132,25 @@ typedef struct __attribute__((aligned(4))) {
     uint8_t  checksum;
     uint8_t  art[STUDIO_ART_LEDS][3];
     uint8_t  reserved[5];
+} studio_flash_v2_cfg_t;
+
+typedef struct __attribute__((aligned(4))) {
+    uint32_t            magic;
+    uint8_t             version;
+    uint8_t             flags;
+    uint8_t             rgb_idle_min;
+    uint8_t             checksum;
+    uint8_t             art[STUDIO_ART_LEDS][3];
+    uint8_t             reserved[5];
+    uint16_t            tapping_term_ms;
+    uint8_t             combo_term_ms;
+    uint8_t             reserved_v3;
+    studio_td_slot_t    td[STUDIO_TD_SLOTS];
+    studio_combo_slot_t combos[STUDIO_COMBO_SLOTS];
 } studio_flash_cfg_t;
 
-_Static_assert(sizeof(studio_flash_cfg_t) == 196, "studio_flash_cfg_t must stay 196 bytes");
+_Static_assert(sizeof(studio_flash_v2_cfg_t) == 196, "v2 layout mismatch");
+_Static_assert(sizeof(studio_flash_cfg_t) == 328, "studio_flash_cfg_t must stay 328 bytes");
 _Static_assert((sizeof(studio_flash_cfg_t) % 4) == 0, "studio_flash_cfg_t must be 4-byte aligned");
 _Static_assert(sizeof(studio_flash_cfg_t) <= 512, "studio_flash_cfg_t must fit 128 words in md_fc_program");
 
@@ -126,16 +175,32 @@ static snap_axis_t        g_snap_axes[2]         = {
     {KC_W, KC_S, false, false, false, 0},
 };
 
-static uint8_t studio_calc_checksum(const studio_flash_cfg_t *cfg) {
-    const uint8_t *raw = (const uint8_t *)cfg;
+static uint8_t studio_calc_checksum_len(const void *buf, size_t len, size_t csum_offset) {
+    const uint8_t *raw = (const uint8_t *)buf;
     uint8_t        sum = 0x5A;
-    for (size_t i = 0; i < sizeof(studio_flash_cfg_t); i++) {
-        if (i == offsetof(studio_flash_cfg_t, checksum)) {
+    for (size_t i = 0; i < len; i++) {
+        if (i == csum_offset) {
             continue;
         }
         sum = (uint8_t)(sum * 33U + raw[i]);
     }
     return sum;
+}
+
+static uint8_t studio_calc_checksum(const studio_flash_cfg_t *cfg) {
+    return studio_calc_checksum_len(cfg, sizeof(studio_flash_cfg_t), offsetof(studio_flash_cfg_t, checksum));
+}
+
+static uint16_t studio_clamp_tapping_ms(uint16_t ms) {
+    if (ms < 80U) return 80U;
+    if (ms > 500U) return 500U;
+    return ms;
+}
+
+static uint8_t studio_clamp_combo_ms(uint8_t ms) {
+    if (ms < 20U) return 20U;
+    if (ms > 120U) return 120U;
+    return ms;
 }
 
 static void studio_flash_load(void) {
@@ -147,14 +212,39 @@ static void studio_flash_load(void) {
         if (g_studio_cfg.rgb_idle_min > 60) {
             g_studio_cfg.rgb_idle_min = 60;
         }
+        g_studio_cfg.tapping_term_ms =
+            g_studio_cfg.tapping_term_ms ? studio_clamp_tapping_ms(g_studio_cfg.tapping_term_ms) : STUDIO_DEFAULT_TAPPING_MS;
+        g_studio_cfg.combo_term_ms =
+            g_studio_cfg.combo_term_ms ? studio_clamp_combo_ms(g_studio_cfg.combo_term_ms) : STUDIO_DEFAULT_COMBO_MS;
+        memcpy(g_studio_stage_art, g_studio_cfg.art, sizeof(g_studio_stage_art));
+        return;
+    }
+
+    const studio_flash_v2_cfg_t *v2_ptr = (const studio_flash_v2_cfg_t *)(STUDIO_FLASH_ADDR - STUDIO_REMAP_OFFSET);
+    if (v2_ptr->magic == STUDIO_FLASH_MAGIC && v2_ptr->version == STUDIO_FLASH_VERSION_V2 &&
+        v2_ptr->checksum == studio_calc_checksum_len(v2_ptr, sizeof(studio_flash_v2_cfg_t), offsetof(studio_flash_v2_cfg_t, checksum))) {
+        studio_flash_v2_cfg_t v2_copy;
+        memcpy(&v2_copy, v2_ptr, sizeof(v2_copy));
+        memset(&g_studio_cfg, 0, sizeof(g_studio_cfg));
+        g_studio_cfg.magic        = STUDIO_FLASH_MAGIC;
+        g_studio_cfg.version      = STUDIO_FLASH_VERSION;
+        g_studio_cfg.flags        = v2_copy.flags;
+        g_studio_cfg.rgb_idle_min = v2_copy.rgb_idle_min > 60 ? 60 : v2_copy.rgb_idle_min;
+        memcpy(g_studio_cfg.art, v2_copy.art, sizeof(g_studio_cfg.art));
+        memcpy(g_studio_cfg.reserved, v2_copy.reserved, sizeof(g_studio_cfg.reserved));
+        g_studio_cfg.tapping_term_ms = STUDIO_DEFAULT_TAPPING_MS;
+        g_studio_cfg.combo_term_ms   = STUDIO_DEFAULT_COMBO_MS;
+        g_studio_cfg.checksum        = studio_calc_checksum(&g_studio_cfg);
         memcpy(g_studio_stage_art, g_studio_cfg.art, sizeof(g_studio_stage_art));
         return;
     }
 
     memset(&g_studio_cfg, 0, sizeof(g_studio_cfg));
-    g_studio_cfg.magic   = STUDIO_FLASH_MAGIC;
-    g_studio_cfg.version = STUDIO_FLASH_VERSION;
-    g_studio_cfg.checksum = studio_calc_checksum(&g_studio_cfg);
+    g_studio_cfg.magic           = STUDIO_FLASH_MAGIC;
+    g_studio_cfg.version         = STUDIO_FLASH_VERSION;
+    g_studio_cfg.tapping_term_ms = STUDIO_DEFAULT_TAPPING_MS;
+    g_studio_cfg.combo_term_ms   = STUDIO_DEFAULT_COMBO_MS;
+    g_studio_cfg.checksum        = studio_calc_checksum(&g_studio_cfg);
     memset(g_studio_stage_art, 0, sizeof(g_studio_stage_art));
 }
 
@@ -267,11 +357,324 @@ static void snap_tap_apply(bool enabled, uint8_t axes_mask) {
     snap_refresh_logo_leds();
 }
 
+static uint8_t studio_td_active_mask(void) {
+    uint8_t mask = 0;
+    for (uint8_t i = 0; i < STUDIO_TD_SLOTS; i++) {
+        if (g_studio_cfg.td[i].enabled) {
+            mask |= (uint8_t)(1U << i);
+        }
+    }
+    return mask;
+}
+
+static uint8_t studio_combo_active_mask(void) {
+    uint8_t mask = 0;
+    for (uint8_t i = 0; i < STUDIO_COMBO_SLOTS; i++) {
+        if (g_studio_cfg.combos[i].enabled && g_studio_cfg.combos[i].key_a && g_studio_cfg.combos[i].key_b && g_studio_cfg.combos[i].output) {
+            mask |= (uint8_t)(1U << i);
+        }
+    }
+    return mask;
+}
+
+static void studio_exec_action(uint16_t kc, bool press) {
+    if (kc == KC_NO || kc == KC_TRNS) {
+        return;
+    }
+    if (kc == ST_SNAP) {
+        if (press) {
+            snap_tap_apply(!g_snap_tap_enabled, studio_get_snap_axes());
+        }
+        return;
+    }
+    if (kc >= QK_MACRO && kc <= QK_MACRO_MAX) {
+        if (press) {
+            dynamic_keymap_macro_send((uint8_t)(kc - QK_MACRO));
+        }
+        return;
+    }
+    if (kc >= QK_TO && kc <= QK_TO_MAX) {
+        if (press) {
+            layer_move(QK_TO_GET_LAYER(kc));
+        }
+        return;
+    }
+    if (kc >= QK_MOMENTARY && kc <= QK_MOMENTARY_MAX) {
+        uint8_t layer = QK_MOMENTARY_GET_LAYER(kc);
+        if (press) {
+            layer_on(layer);
+        } else {
+            layer_off(layer);
+        }
+        return;
+    }
+    if (kc >= QK_TOGGLE_LAYER && kc <= QK_TOGGLE_LAYER_MAX) {
+        if (press) {
+            layer_invert(QK_TOGGLE_LAYER_GET_LAYER(kc));
+        }
+        return;
+    }
+    if (press) {
+        register_code16(kc);
+    } else {
+        unregister_code16(kc);
+    }
+}
+
+typedef struct {
+    int8_t   slot;
+    uint8_t  count;
+    bool     down;
+    uint32_t timer;
+    uint16_t held_kc;
+} studio_td_state_t;
+
+static studio_td_state_t g_td_state = {-1, 0, false, 0, 0};
+
+static void studio_td_flush(void) {
+    if (g_td_state.slot < 0 || g_td_state.slot >= STUDIO_TD_SLOTS) {
+        return;
+    }
+    const studio_td_slot_t *cfg = &g_studio_cfg.td[g_td_state.slot];
+    if (g_td_state.down) {
+        uint16_t kc = (cfg->hold && cfg->hold != KC_NO) ? cfg->hold : cfg->tap;
+        if (kc && kc != KC_NO) {
+            studio_exec_action(kc, true);
+            g_td_state.held_kc = kc;
+        }
+    } else {
+        if (cfg->tap && cfg->tap != KC_NO) {
+            studio_exec_action(cfg->tap, true);
+            studio_exec_action(cfg->tap, false);
+        }
+        g_td_state.slot  = -1;
+        g_td_state.count = 0;
+    }
+}
+
+static bool studio_td_process_record(uint16_t keycode, bool pressed) {
+    if (keycode < ST_TD0 || keycode > ST_TD7) {
+        if (pressed && g_td_state.slot >= 0 && !g_td_state.held_kc) {
+            studio_td_flush();
+        }
+        return false;
+    }
+
+    uint8_t slot = (uint8_t)(keycode - ST_TD0);
+    const studio_td_slot_t *cfg = &g_studio_cfg.td[slot];
+    if (!cfg->enabled) {
+        if (cfg->tap && cfg->tap != KC_NO) {
+            studio_exec_action(cfg->tap, pressed);
+        }
+        return true;
+    }
+
+    if (pressed) {
+        if (g_td_state.slot == (int8_t)slot && !g_td_state.down && g_td_state.count == 1) {
+            // Second tap within tapping term
+            uint16_t dbl = (cfg->dbl && cfg->dbl != KC_NO) ? cfg->dbl : cfg->tap;
+            if (dbl && dbl != KC_NO) {
+                studio_exec_action(dbl, true);
+                g_td_state.held_kc = dbl;
+            }
+            g_td_state.count = 2;
+            g_td_state.down  = true;
+            return true;
+        }
+
+        if (g_td_state.slot >= 0) {
+            if (g_td_state.held_kc) {
+                studio_exec_action(g_td_state.held_kc, false);
+                g_td_state.held_kc = 0;
+            } else {
+                studio_td_flush();
+            }
+        }
+
+        g_td_state.slot    = (int8_t)slot;
+        g_td_state.count   = 1;
+        g_td_state.down    = true;
+        g_td_state.timer   = timer_read32();
+        g_td_state.held_kc = 0;
+        return true;
+    } else {
+        if (g_td_state.slot != (int8_t)slot) {
+            return true;
+        }
+        g_td_state.down = false;
+        if (g_td_state.held_kc) {
+            studio_exec_action(g_td_state.held_kc, false);
+            g_td_state.held_kc = 0;
+            g_td_state.slot    = -1;
+            g_td_state.count   = 0;
+            return true;
+        }
+        if (g_td_state.count == 1 && (!cfg->dbl || cfg->dbl == KC_NO)) {
+            if (cfg->tap && cfg->tap != KC_NO) {
+                studio_exec_action(cfg->tap, true);
+                studio_exec_action(cfg->tap, false);
+            }
+            g_td_state.slot  = -1;
+            g_td_state.count = 0;
+        }
+        return true;
+    }
+}
+
+typedef struct {
+    bool     active;
+    uint16_t keycode;
+    uint32_t pressed_at;
+} combo_pending_t;
+
+typedef struct {
+    bool     active;
+    uint16_t key_a;
+    uint16_t key_b;
+    uint16_t output;
+    bool     a_down;
+    bool     b_down;
+} combo_held_t;
+
+static combo_pending_t g_combo_pending = {false, 0, 0};
+static combo_held_t    g_combo_held[STUDIO_COMBO_SLOTS];
+static uint16_t        g_combo_flushed[4];
+
+static bool studio_key_uses_combo(uint16_t kc) {
+    if (!kc || kc == KC_NO || kc == KC_TRNS) {
+        return false;
+    }
+    for (uint8_t i = 0; i < STUDIO_COMBO_SLOTS; i++) {
+        const studio_combo_slot_t *c = &g_studio_cfg.combos[i];
+        if (c->enabled && c->output && (c->key_a == kc || c->key_b == kc)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void studio_combo_flush_add(uint16_t kc) {
+    for (uint8_t i = 0; i < 4; i++) {
+        if (g_combo_flushed[i] == 0) {
+            g_combo_flushed[i] = kc;
+            return;
+        }
+    }
+}
+
+static bool studio_combo_flush_take(uint16_t kc) {
+    for (uint8_t i = 0; i < 4; i++) {
+        if (g_combo_flushed[i] == kc) {
+            g_combo_flushed[i] = 0;
+            return true;
+        }
+    }
+    return false;
+}
+
+static void studio_combo_flush_pending(void) {
+    if (!g_combo_pending.active) {
+        return;
+    }
+    uint16_t kc            = g_combo_pending.keycode;
+    g_combo_pending.active = false;
+    g_combo_pending.keycode = 0;
+    studio_exec_action(kc, true);
+    studio_combo_flush_add(kc);
+}
+
+static bool studio_combo_process_record(uint16_t keycode, bool pressed) {
+    if (pressed) {
+        if (g_combo_pending.active) {
+            uint16_t first = g_combo_pending.keycode;
+            if (first != keycode) {
+                for (uint8_t i = 0; i < STUDIO_COMBO_SLOTS; i++) {
+                    const studio_combo_slot_t *c = &g_studio_cfg.combos[i];
+                    if (c->enabled && c->output &&
+                        ((c->key_a == first && c->key_b == keycode) || (c->key_a == keycode && c->key_b == first))) {
+                        g_combo_pending.active  = false;
+                        g_combo_pending.keycode = 0;
+                        for (uint8_t h = 0; h < STUDIO_COMBO_SLOTS; h++) {
+                            if (!g_combo_held[h].active) {
+                                g_combo_held[h].active = true;
+                                g_combo_held[h].key_a  = first;
+                                g_combo_held[h].key_b  = keycode;
+                                g_combo_held[h].output = c->output;
+                                g_combo_held[h].a_down = true;
+                                g_combo_held[h].b_down = true;
+                                break;
+                            }
+                        }
+                        studio_exec_action(c->output, true);
+                        return true;
+                    }
+                }
+            }
+            studio_combo_flush_pending();
+        }
+
+        if (studio_key_uses_combo(keycode)) {
+            g_combo_pending.active     = true;
+            g_combo_pending.keycode    = keycode;
+            g_combo_pending.pressed_at = timer_read32();
+            return true;
+        }
+        return false;
+    } else {
+        if (g_combo_pending.active && g_combo_pending.keycode == keycode) {
+            g_combo_pending.active  = false;
+            g_combo_pending.keycode = 0;
+            studio_exec_action(keycode, true);
+            studio_exec_action(keycode, false);
+            return true;
+        }
+        for (uint8_t h = 0; h < STUDIO_COMBO_SLOTS; h++) {
+            if (!g_combo_held[h].active) {
+                continue;
+            }
+            if (g_combo_held[h].key_a == keycode && g_combo_held[h].a_down) {
+                g_combo_held[h].a_down = false;
+                if (g_combo_held[h].output) {
+                    studio_exec_action(g_combo_held[h].output, false);
+                    g_combo_held[h].output = 0;
+                }
+                if (!g_combo_held[h].b_down) {
+                    g_combo_held[h].active = false;
+                }
+                return true;
+            }
+            if (g_combo_held[h].key_b == keycode && g_combo_held[h].b_down) {
+                g_combo_held[h].b_down = false;
+                if (g_combo_held[h].output) {
+                    studio_exec_action(g_combo_held[h].output, false);
+                    g_combo_held[h].output = 0;
+                }
+                if (!g_combo_held[h].a_down) {
+                    g_combo_held[h].active = false;
+                }
+                return true;
+            }
+        }
+        if (studio_combo_flush_take(keycode)) {
+            studio_exec_action(keycode, false);
+            return true;
+        }
+        return false;
+    }
+}
+
+uint16_t get_tapping_term(uint16_t keycode, keyrecord_t *record) {
+    (void)keycode;
+    (void)record;
+    return g_studio_cfg.tapping_term_ms ? g_studio_cfg.tapping_term_ms : STUDIO_DEFAULT_TAPPING_MS;
+}
+
 static void studio_fill_telemetry(uint8_t *out) {
     uint8_t snap_r = 0;
     uint8_t snap_g = 0;
     uint8_t snap_b = 0;
     studio_get_snap_color(&snap_r, &snap_g, &snap_b);
+    uint16_t tap_ms = g_studio_cfg.tapping_term_ms ? g_studio_cfg.tapping_term_ms : STUDIO_DEFAULT_TAPPING_MS;
 
     memset(out, 0, 29);
     out[0]  = 1;
@@ -296,7 +699,12 @@ static void studio_fill_telemetry(uint8_t *out) {
     out[19] = snap_r;
     out[20] = snap_g;
     out[21] = snap_b;
-    out[22] = 1; // Snap Tap feature capability marker
+    out[22] = 2; // v3 feature capability (Snap Tap + Timing + TD + Combos)
+    out[23] = (uint8_t)(tap_ms >> 8);
+    out[24] = (uint8_t)(tap_ms & 0xFFU);
+    out[25] = g_studio_cfg.combo_term_ms ? g_studio_cfg.combo_term_ms : STUDIO_DEFAULT_COMBO_MS;
+    out[26] = studio_td_active_mask();
+    out[27] = studio_combo_active_mask();
 }
 
 static void qk61_studio_via_command(uint8_t *data, uint8_t length) {
@@ -334,6 +742,45 @@ static void qk61_studio_via_command(uint8_t *data, uint8_t length) {
             case STUDIO_VAL_SNAP_TAP_COLOR:
                 studio_get_snap_color(&value_data[0], &value_data[1], &value_data[2]);
                 return;
+            case STUDIO_VAL_TIMING: {
+                uint16_t tap_ms = g_studio_cfg.tapping_term_ms ? g_studio_cfg.tapping_term_ms : STUDIO_DEFAULT_TAPPING_MS;
+                value_data[0]   = (uint8_t)(tap_ms >> 8);
+                value_data[1]   = (uint8_t)(tap_ms & 0xFFU);
+                value_data[2]   = g_studio_cfg.combo_term_ms ? g_studio_cfg.combo_term_ms : STUDIO_DEFAULT_COMBO_MS;
+                return;
+            }
+            case STUDIO_VAL_TD_SLOT: {
+                uint8_t slot = value_data[0];
+                if (slot >= STUDIO_TD_SLOTS) {
+                    data[0] = id_unhandled;
+                    return;
+                }
+                const studio_td_slot_t *td = &g_studio_cfg.td[slot];
+                value_data[1]              = td->enabled ? 1 : 0;
+                value_data[2]              = (uint8_t)(td->tap >> 8);
+                value_data[3]              = (uint8_t)(td->tap & 0xFFU);
+                value_data[4]              = (uint8_t)(td->hold >> 8);
+                value_data[5]              = (uint8_t)(td->hold & 0xFFU);
+                value_data[6]              = (uint8_t)(td->dbl >> 8);
+                value_data[7]              = (uint8_t)(td->dbl & 0xFFU);
+                return;
+            }
+            case STUDIO_VAL_COMBO_SLOT: {
+                uint8_t slot = value_data[0];
+                if (slot >= STUDIO_COMBO_SLOTS) {
+                    data[0] = id_unhandled;
+                    return;
+                }
+                const studio_combo_slot_t *c = &g_studio_cfg.combos[slot];
+                value_data[1]                = c->enabled ? 1 : 0;
+                value_data[2]                = (uint8_t)(c->key_a >> 8);
+                value_data[3]                = (uint8_t)(c->key_a & 0xFFU);
+                value_data[4]                = (uint8_t)(c->key_b >> 8);
+                value_data[5]                = (uint8_t)(c->key_b & 0xFFU);
+                value_data[6]                = (uint8_t)(c->output >> 8);
+                value_data[7]                = (uint8_t)(c->output & 0xFFU);
+                return;
+            }
             case STUDIO_VAL_GET_ART_CHUNK: {
                 uint8_t start = value_data[0];
                 uint8_t count = value_data[1];
@@ -486,6 +933,51 @@ static void qk61_studio_via_command(uint8_t *data, uint8_t length) {
                 snap_refresh_logo_leds();
                 return;
 
+            case STUDIO_VAL_TIMING: {
+                uint16_t tap_ms              = ((uint16_t)value_data[0] << 8) | (uint16_t)value_data[1];
+                g_studio_cfg.tapping_term_ms = studio_clamp_tapping_ms(tap_ms ? tap_ms : STUDIO_DEFAULT_TAPPING_MS);
+                if (value_data[2] > 0) {
+                    g_studio_cfg.combo_term_ms = studio_clamp_combo_ms(value_data[2]);
+                }
+                studio_flash_save();
+                value_data[0] = (uint8_t)(g_studio_cfg.tapping_term_ms >> 8);
+                value_data[1] = (uint8_t)(g_studio_cfg.tapping_term_ms & 0xFFU);
+                value_data[2] = g_studio_cfg.combo_term_ms;
+                return;
+            }
+
+            case STUDIO_VAL_TD_SLOT: {
+                uint8_t slot = value_data[0];
+                if (slot >= STUDIO_TD_SLOTS) {
+                    data[0] = id_unhandled;
+                    return;
+                }
+                studio_td_slot_t *td = &g_studio_cfg.td[slot];
+                td->enabled          = value_data[1] ? 1 : 0;
+                td->tap              = ((uint16_t)value_data[2] << 8) | (uint16_t)value_data[3];
+                td->hold             = ((uint16_t)value_data[4] << 8) | (uint16_t)value_data[5];
+                td->dbl              = ((uint16_t)value_data[6] << 8) | (uint16_t)value_data[7];
+                td->reserved         = 0;
+                studio_flash_save();
+                return;
+            }
+
+            case STUDIO_VAL_COMBO_SLOT: {
+                uint8_t slot = value_data[0];
+                if (slot >= STUDIO_COMBO_SLOTS) {
+                    data[0] = id_unhandled;
+                    return;
+                }
+                studio_combo_slot_t *c = &g_studio_cfg.combos[slot];
+                c->enabled             = value_data[1] ? 1 : 0;
+                c->key_a               = ((uint16_t)value_data[2] << 8) | (uint16_t)value_data[3];
+                c->key_b               = ((uint16_t)value_data[4] << 8) | (uint16_t)value_data[5];
+                c->output              = ((uint16_t)value_data[6] << 8) | (uint16_t)value_data[7];
+                c->reserved            = 0;
+                studio_flash_save();
+                return;
+            }
+
             case STUDIO_VAL_BOOTLOADER:
                 if (value_data[0] == 0xA5 && value_data[1] == 0x5A && value_data[2] == 0xC1 && value_data[3] == 0xD0) {
                     value_data[4]        = 0xAA;
@@ -547,6 +1039,14 @@ void keyboard_post_init_user(void) {
 }
 
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (studio_combo_process_record(keycode, record->event.pressed)) {
+        return false;
+    }
+
+    if (studio_td_process_record(keycode, record->event.pressed)) {
+        return false;
+    }
+
     if (keycode == ST_SNAP) {
         if (record->event.pressed) {
             snap_tap_apply(!g_snap_tap_enabled, studio_get_snap_axes());
@@ -622,6 +1122,20 @@ void housekeeping_task_user(void) {
     if (g_pending_bootloader && timer_elapsed32(g_bootloader_timer) >= 60) {
         g_pending_bootloader = false;
         bootloader_jump();
+    }
+
+    if (g_combo_pending.active) {
+        uint8_t combo_ms = g_studio_cfg.combo_term_ms ? g_studio_cfg.combo_term_ms : STUDIO_DEFAULT_COMBO_MS;
+        if (timer_elapsed32(g_combo_pending.pressed_at) >= combo_ms) {
+            studio_combo_flush_pending();
+        }
+    }
+
+    if (g_td_state.slot >= 0 && !g_td_state.held_kc) {
+        uint16_t tap_ms = g_studio_cfg.tapping_term_ms ? g_studio_cfg.tapping_term_ms : STUDIO_DEFAULT_TAPPING_MS;
+        if (timer_elapsed32(g_td_state.timer) >= tap_ms) {
+            studio_td_flush();
+        }
     }
 
     if (g_signalrgb_stream_active && rgb_matrix_get_mode() != RGB_MATRIX_SIGNALRGB) {
