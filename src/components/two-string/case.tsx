@@ -2,7 +2,11 @@ import React from 'react';
 import {useMemo} from 'react';
 import {shallowEqual} from 'react-redux';
 import {useAppSelector} from 'src/store/hooks';
-import {getSelectedCustomMenuData} from 'src/store/menusSlice';
+import {getIsOfflineDeviceSelected} from 'src/store/devicesSlice';
+import {
+  getSelectedCustomMenuData,
+  getSelectedStudioTelemetry,
+} from 'src/store/menusSlice';
 import {getLiveRgbPreviewEnabled} from 'src/store/settingsSlice';
 import {hsToRgb} from 'src/utils/color-math';
 import {CSSVarObject} from 'src/utils/keyboard-rendering';
@@ -92,24 +96,23 @@ const LogoLedStrip = styled.div<{
   $breathing: boolean;
 }>`
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 3px;
-  width: 68px;
-  height: 4px;
+  left: 4px;
+  top: 16px;
+  width: 5px;
+  height: 54px;
   border-radius: 999px;
   pointer-events: none;
   z-index: 2;
   background: ${(p) =>
     p.$rainbow
-      ? `linear-gradient(90deg,
-          rgba(255, 72, 118, ${(0.9 * p.$alpha).toFixed(2)}),
-          rgba(56, 189, 248, ${(0.95 * p.$alpha).toFixed(2)}),
-          rgba(168, 85, 247, ${(0.9 * p.$alpha).toFixed(2)}))`
-      : `rgba(${p.$rgb}, ${(0.92 * p.$alpha).toFixed(2)})`};
+      ? `linear-gradient(180deg,
+          rgba(255, 72, 118, ${(0.92 * p.$alpha).toFixed(2)}),
+          rgba(56, 189, 248, ${(0.96 * p.$alpha).toFixed(2)}),
+          rgba(168, 85, 247, ${(0.92 * p.$alpha).toFixed(2)}))`
+      : `rgba(${p.$rgb}, ${(0.94 * p.$alpha).toFixed(2)})`};
   box-shadow: ${(p) =>
-    `0 0 ${Math.round(6 + 10 * p.$alpha)}px rgba(${p.$rgb}, ${(
-      0.85 * p.$alpha
+    `0 0 ${Math.round(7 + 12 * p.$alpha)}px rgba(${p.$rgb}, ${(
+      0.88 * p.$alpha
     ).toFixed(2)})`};
   transition: background 180ms ease, box-shadow 180ms ease;
   ${(p) =>
@@ -128,6 +131,8 @@ export const Case = React.memo(
   (props: {width: number; height: number; showRgbPreview?: boolean}) => {
     const selectedCustomMenuData = useAppSelector(getSelectedCustomMenuData);
     const liveRgbPreviewEnabled = useAppSelector(getLiveRgbPreviewEnabled);
+    const studioTelemetry = useAppSelector(getSelectedStudioTelemetry);
+    const isOffline = useAppSelector(getIsOfflineDeviceSelected);
     const outsideColor = '#171C26';
     const properWidth =
       props.width * CSSVarObject.keyXPos - CSSVarObject.keyXSpacing;
@@ -143,27 +148,32 @@ export const Case = React.memo(
     const [stp1, stp2, stp3] = ['#0D1016', '#0A0C11', '#0D1016'];
 
     const rgbPreview = useMemo(() => {
-      if (
-        !props.showRgbPreview ||
-        !liveRgbPreviewEnabled ||
-        !selectedCustomMenuData ||
-        typeof selectedCustomMenuData !== 'object'
-      ) {
+      if (!props.showRgbPreview || !liveRgbPreviewEnabled) {
         return null;
       }
-      const hasLightingMenu =
-        'id_qmk_rgb_matrix_effect' in selectedCustomMenuData ||
-        'id_qmk_rgblight_effect' in selectedCustomMenuData;
-      if (!hasLightingMenu) {
-        return null;
-      }
-      const blEffect = Number(
-        selectedCustomMenuData.id_qmk_rgb_matrix_effect?.[0] ?? 0,
+      const snapOverride =
+        !isOffline &&
+        studioTelemetry?.snapTapSupported &&
+        studioTelemetry.snapTapEnabled;
+      const snapRgb = studioTelemetry?.snapTapColor ?? [255, 68, 0];
+
+      const menuData =
+        selectedCustomMenuData && typeof selectedCustomMenuData === 'object'
+          ? selectedCustomMenuData
+          : null;
+      const hasLightingMenu = Boolean(
+        menuData &&
+          ('id_qmk_rgb_matrix_effect' in menuData ||
+            'id_qmk_rgblight_effect' in menuData),
       );
+      if (!hasLightingMenu && !snapOverride) {
+        return null;
+      }
+      const blEffect = Number(menuData?.id_qmk_rgb_matrix_effect?.[0] ?? 0);
       const blBrightness = Number(
-        selectedCustomMenuData.id_qmk_rgb_matrix_brightness?.[0] ?? 0,
+        menuData?.id_qmk_rgb_matrix_brightness?.[0] ?? 0,
       );
-      const blColor = selectedCustomMenuData.id_qmk_rgb_matrix_color ?? [0, 0];
+      const blColor = menuData?.id_qmk_rgb_matrix_color ?? [0, 0];
       const [blR, blG, blB] = hsToRgb({
         hue: Number(blColor[0] ?? 0),
         sat: Number(blColor[1] ?? 0),
@@ -172,13 +182,11 @@ export const Case = React.memo(
       const blAlpha =
         blEffect > 0 ? Math.max(0, Math.min(1, blBrightness / blMax)) : 0;
 
-      const lgEffect = Number(
-        selectedCustomMenuData.id_qmk_rgblight_effect?.[0] ?? 0,
-      );
+      const lgEffect = Number(menuData?.id_qmk_rgblight_effect?.[0] ?? 0);
       const lgBrightness = Number(
-        selectedCustomMenuData.id_qmk_rgblight_brightness?.[0] ?? 0,
+        menuData?.id_qmk_rgblight_brightness?.[0] ?? 0,
       );
-      const lgColor = selectedCustomMenuData.id_qmk_rgblight_color ?? [0, 0];
+      const lgColor = menuData?.id_qmk_rgblight_color ?? [0, 0];
       const [lgR, lgG, lgB] = hsToRgb({
         hue: Number(lgColor[0] ?? 0),
         sat: Number(lgColor[1] ?? 0),
@@ -194,15 +202,19 @@ export const Case = React.memo(
         blAlpha,
         blRainbow: RAINBOW_PREVIEW_EFFECTS.has(blEffect),
         blBreathing: BREATHING_PREVIEW_EFFECTS.has(blEffect),
-        lgRgb: `${lgR}, ${lgG}, ${lgB}`,
-        lgAlpha,
-        lgRainbow: lgEffect === 1 || lgEffect === 3,
-        lgBreathing: lgEffect === 4,
+        lgRgb: snapOverride
+          ? `${snapRgb[0]}, ${snapRgb[1]}, ${snapRgb[2]}`
+          : `${lgR}, ${lgG}, ${lgB}`,
+        lgAlpha: snapOverride ? 1 : lgAlpha,
+        lgRainbow: snapOverride ? false : lgEffect === 1 || lgEffect === 3,
+        lgBreathing: snapOverride ? false : lgEffect === 4,
       };
     }, [
       props.showRgbPreview,
       liveRgbPreviewEnabled,
       selectedCustomMenuData,
+      isOffline,
+      studioTelemetry,
     ]);
 
     const outerBoxShadow =
