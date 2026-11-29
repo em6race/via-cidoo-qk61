@@ -74,13 +74,13 @@ export const SubTabBar = styled.div`
 export const SubTabBtn = styled.button<{$active?: boolean}>`
   flex: 1;
   height: 28px;
-  padding: 0 8px;
+  padding: 0 5px;
   border-radius: 6px;
   border: 1px solid
     ${(p) => (p.$active ? 'rgba(59, 130, 246, 0.45)' : 'transparent')};
   background: ${(p) => (p.$active ? '#1a2234' : 'transparent')};
   color: ${(p) => (p.$active ? '#93c5fd' : '#9ca3af')};
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: ${(p) => (p.$active ? 600 : 500)};
   cursor: pointer;
   white-space: nowrap;

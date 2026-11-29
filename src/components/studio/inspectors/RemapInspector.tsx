@@ -32,10 +32,12 @@ import {
 } from 'src/store/settingsSlice';
 import {
   getSelectedStudioTelemetry,
+  setStudioHardwareOption,
   syncBehaviorTimingToDevice,
   syncComboSlotToDevice,
   syncTapDanceSlotToDevice,
 } from 'src/store/menusSlice';
+import type {StudioDebounceMode} from 'src/utils/keyboard-api';
 import {advancedStringToKeycode} from 'src/utils/advanced-keys';
 import {usePhysicalKeyCapture} from 'src/components/panes/configure-panes/custom-key-builder';
 import {
@@ -124,7 +126,14 @@ export const RemapInspector: React.FC = () => {
   const [ltTapCode, setLtTapCode] = useState('KC_SPC');
   const [tapTermDraft, setTapTermDraft] = useState(behaviors.tappingTermMs);
   const [comboTermDraft, setComboTermDraft] = useState(behaviors.comboTermMs);
+  const [debounceModeDraft, setDebounceModeDraft] = useState<StudioDebounceMode>(
+    behaviors.debounceMode === 1 ? 1 : 0,
+  );
+  const [debounceMsDraft, setDebounceMsDraft] = useState(
+    behaviors.debounceMs ?? 5,
+  );
   const [timingSaving, setTimingSaving] = useState(false);
+  const [responseSaving, setResponseSaving] = useState(false);
 
   // Tap Dance slot editor state
   const [tdIndex, setTdIndex] = useState(0);
@@ -156,7 +165,38 @@ export const RemapInspector: React.FC = () => {
   useEffect(() => {
     setTapTermDraft(behaviors.tappingTermMs);
     setComboTermDraft(behaviors.comboTermMs);
-  }, [behaviors.tappingTermMs, behaviors.comboTermMs]);
+    setDebounceModeDraft(behaviors.debounceMode === 1 ? 1 : 0);
+    setDebounceMsDraft(behaviors.debounceMs ?? 5);
+  }, [
+    behaviors.tappingTermMs,
+    behaviors.comboTermMs,
+    behaviors.debounceMode,
+    behaviors.debounceMs,
+  ]);
+
+  const applyDebounce = async (
+    nextMode: StudioDebounceMode,
+    nextMs: number,
+  ) => {
+    const clampedMs = Math.max(1, Math.min(25, Math.round(nextMs)));
+    setDebounceModeDraft(nextMode);
+    setDebounceMsDraft(clampedMs);
+    dispatch(setBehaviorTiming({debounceMode: nextMode, debounceMs: clampedMs}));
+    if (!telemetry?.v4Supported) {
+      return;
+    }
+    setResponseSaving(true);
+    try {
+      await dispatch(
+        setStudioHardwareOption({
+          debounceMode: nextMode,
+          debounceMs: clampedMs,
+        }),
+      );
+    } finally {
+      setResponseSaving(false);
+    }
+  };
 
   useEffect(() => {
     const slot = behaviors.tapDanceSlots[tdIndex];
@@ -347,6 +387,13 @@ export const RemapInspector: React.FC = () => {
           onClick={() => setTab('combos')}
         >
           {t('studio.remap.tabs.combos')}
+        </SubTabBtn>
+        <SubTabBtn
+          type="button"
+          $active={tab === 'response'}
+          onClick={() => setTab('response')}
+        >
+          {t('studio.remap.tabs.response')}
         </SubTabBtn>
       </SubTabBar>
 
@@ -867,6 +914,187 @@ export const RemapInspector: React.FC = () => {
               >
                 {t('studio.behaviors.combos.saveCombo')}
               </PrimaryBtn>
+            </Card>
+          </>
+        )}
+
+        {tab === 'response' && (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  <FontAwesomeIcon size="xs" icon={faSliders} />
+                  <span>{t('studio.behaviors.response.title')}</span>
+                </CardTitle>
+                <MonoPill $accent>
+                  {debounceModeDraft === 1 ? 'Sym Defer' : 'Asym Eager'} ·{' '}
+                  {debounceMsDraft} ms
+                </MonoPill>
+              </CardHeader>
+
+              <TileGrid $cols={2}>
+                {(
+                  [
+                    {
+                      key: 'esports',
+                      label: t('studio.behaviors.response.presetEsports'),
+                      mode: 0 as const,
+                      ms: 1,
+                    },
+                    {
+                      key: 'cs2',
+                      label: t('studio.behaviors.response.presetCs2'),
+                      mode: 0 as const,
+                      ms: 2,
+                    },
+                    {
+                      key: 'standard',
+                      label: t('studio.behaviors.response.presetStandard'),
+                      mode: 0 as const,
+                      ms: 5,
+                    },
+                    {
+                      key: 'safe',
+                      label: t('studio.behaviors.response.presetSafe'),
+                      mode: 1 as const,
+                      ms: 8,
+                    },
+                  ] as const
+                ).map((preset) => (
+                  <ActionTile
+                    key={preset.key}
+                    type="button"
+                    disabled={responseSaving}
+                    $active={
+                      debounceModeDraft === preset.mode &&
+                      debounceMsDraft === preset.ms
+                    }
+                    onClick={() => void applyDebounce(preset.mode, preset.ms)}
+                  >
+                    <span>{preset.label}</span>
+                  </ActionTile>
+                ))}
+              </TileGrid>
+
+              <div>
+                <MutedText>{t('studio.behaviors.response.algorithm')}</MutedText>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    marginTop: 5,
+                  }}
+                >
+                  <StudioBtn
+                    type="button"
+                    style={{
+                      width: '100%',
+                      justifyContent: 'flex-start',
+                      height: 'auto',
+                      minHeight: 30,
+                      padding: '6px 10px',
+                      whiteSpace: 'normal',
+                      textAlign: 'left',
+                      fontSize: 11.5,
+                    }}
+                    disabled={responseSaving}
+                    $active={debounceModeDraft === 0}
+                    onClick={() => void applyDebounce(0, debounceMsDraft)}
+                  >
+                    {t('studio.behaviors.response.algoEager')}
+                  </StudioBtn>
+                  <StudioBtn
+                    type="button"
+                    style={{
+                      width: '100%',
+                      justifyContent: 'flex-start',
+                      height: 'auto',
+                      minHeight: 30,
+                      padding: '6px 10px',
+                      whiteSpace: 'normal',
+                      textAlign: 'left',
+                      fontSize: 11.5,
+                    }}
+                    disabled={responseSaving}
+                    $active={debounceModeDraft === 1}
+                    onClick={() => void applyDebounce(1, debounceMsDraft)}
+                  >
+                    {t('studio.behaviors.response.algoDefer')}
+                  </StudioBtn>
+                </div>
+              </div>
+
+              <div>
+                <SpaceBetween style={{marginBottom: 4}}>
+                  <MutedText>
+                    {t('studio.behaviors.response.debounceTime')}
+                  </MutedText>
+                  <MonoPill $accent>
+                    {t('studio.behaviors.msValue', {ms: debounceMsDraft})}
+                  </MonoPill>
+                </SpaceBetween>
+                <SliderTrack
+                  type="range"
+                  min={1}
+                  max={25}
+                  step={1}
+                  value={debounceMsDraft}
+                  onChange={(e) => setDebounceMsDraft(Number(e.target.value))}
+                />
+                <SpaceBetween style={{marginTop: 2, marginBottom: 6}}>
+                  <MonoPill>1 ms</MonoPill>
+                  <MonoPill>25 ms</MonoPill>
+                </SpaceBetween>
+                <PrimaryBtn
+                  type="button"
+                  style={{width: '100%'}}
+                  disabled={responseSaving}
+                  onClick={() =>
+                    void applyDebounce(debounceModeDraft, debounceMsDraft)
+                  }
+                >
+                  {t('studio.behaviors.response.applyLive')}
+                </PrimaryBtn>
+              </div>
+
+              {!telemetry?.v4Supported && (
+                <MutedText>{t('studio.behaviors.response.v4Hint')}</MutedText>
+              )}
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  <FontAwesomeIcon size="xs" icon={faBolt} />
+                  <span>{t('studio.behaviors.response.snapTapQuick')}</span>
+                </CardTitle>
+                <StudioBtn
+                  type="button"
+                  disabled={!telemetry?.snapTapSupported || responseSaving}
+                  $active={Boolean(telemetry?.snapTapEnabled)}
+                  style={{height: 25, padding: '0 9px', fontSize: 11}}
+                  onClick={async () => {
+                    if (!telemetry?.snapTapSupported) return;
+                    setResponseSaving(true);
+                    try {
+                      await dispatch(
+                        setStudioHardwareOption({
+                          snapTapEnabled: !telemetry.snapTapEnabled,
+                        }),
+                      );
+                    } finally {
+                      setResponseSaving(false);
+                    }
+                  }}
+                >
+                  {telemetry?.snapTapEnabled
+                    ? t('studio.rgb.snapTapActive')
+                    : t('studio.rgb.snapTapOff')}
+                </StudioBtn>
+              </CardHeader>
+              <MutedText>{t('studio.behaviors.response.snapTapDesc')}</MutedText>
+              <MutedText>{t('studio.behaviors.response.mechNote')}</MutedText>
             </Card>
           </>
         )}

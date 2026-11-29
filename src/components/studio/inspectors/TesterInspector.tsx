@@ -1,12 +1,14 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import styled from 'styled-components';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {faRotateLeft, faVial, faVolumeHigh} from '@fortawesome/free-solid-svg-icons';
 import {useTranslation} from 'react-i18next';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {getIsOfflineDeviceSelected} from 'src/store/devicesSlice';
+import {getSelectedStudioTelemetry} from 'src/store/menusSlice';
 import {
   getIsTestMatrixEnabled,
+  getStudioBehaviors,
   getTestKeyboardSoundsSettings,
   setTestKeyboardSoundsSettings,
   setTestMatrixEnabled,
@@ -45,6 +47,55 @@ export const TesterInspector: React.FC<{
   const isOffline = useAppSelector(getIsOfflineDeviceSelected);
   const isMatrixEnabled = useAppSelector(getIsTestMatrixEnabled);
   const soundSettings = useAppSelector(getTestKeyboardSoundsSettings);
+  const telemetry = useAppSelector(getSelectedStudioTelemetry);
+  const behaviors = useAppSelector(getStudioBehaviors);
+
+  const [lastTapHoldMs, setLastTapHoldMs] = useState<number | null>(null);
+  const [minRepeatGapMs, setMinRepeatGapMs] = useState<number | null>(null);
+  const downAtRef = useRef<Map<string, number>>(new Map());
+  const prevDownAtRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      const now = performance.now();
+      downAtRef.current.set(e.code, now);
+      const prev = prevDownAtRef.current.get(e.code);
+      if (prev !== undefined) {
+        const gap = Math.max(0, Math.round(now - prev));
+        setMinRepeatGapMs((cur) => (cur === null ? gap : Math.min(cur, gap)));
+      }
+      prevDownAtRef.current.set(e.code, now);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      const start = downAtRef.current.get(e.code);
+      if (start !== undefined) {
+        downAtRef.current.delete(e.code);
+        setLastTapHoldMs(Math.max(0, Math.round(performance.now() - start)));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+    };
+  }, []);
+
+  const handleReset = () => {
+    downAtRef.current.clear();
+    prevDownAtRef.current.clear();
+    setLastTapHoldMs(null);
+    setMinRepeatGapMs(null);
+    onResetTest();
+  };
+
+  const activeDebounceMode = telemetry?.v4Supported
+    ? telemetry.debounceMode
+    : (behaviors.debounceMode ?? 0);
+  const activeDebounceMs = telemetry?.v4Supported
+    ? telemetry.debounceMs
+    : (behaviors.debounceMs ?? 5);
 
   return (
     <InspectorRoot>
@@ -95,7 +146,32 @@ export const TesterInspector: React.FC<{
             <MutedText>{t('studio.tester.lastKey')}</MutedText>
             <MonoPill>{lastKeyLabel || '—'}</MonoPill>
           </SpaceBetween>
-          <PrimaryBtn type="button" onClick={onResetTest}>
+          <SpaceBetween>
+            <MutedText>{t('studio.tester.lastTapHold')}</MutedText>
+            <MonoPill>
+              {lastTapHoldMs !== null ? `${lastTapHoldMs} ms` : '—'}
+            </MonoPill>
+          </SpaceBetween>
+          <SpaceBetween>
+            <MutedText>{t('studio.tester.minGap')}</MutedText>
+            <MonoPill
+              style={
+                minRepeatGapMs !== null && minRepeatGapMs < 35
+                  ? {color: '#fbbf24', borderColor: 'rgba(251, 191, 36, 0.45)'}
+                  : undefined
+              }
+            >
+              {minRepeatGapMs !== null ? `${minRepeatGapMs} ms` : '—'}
+            </MonoPill>
+          </SpaceBetween>
+          <SpaceBetween>
+            <MutedText>{t('studio.tester.activeDebounce')}</MutedText>
+            <MonoPill $accent>
+              {activeDebounceMode === 1 ? 'Sym Defer' : 'Asym Eager'} ·{' '}
+              {activeDebounceMs} ms
+            </MonoPill>
+          </SpaceBetween>
+          <PrimaryBtn type="button" onClick={handleReset}>
             <FontAwesomeIcon size="xs" icon={faRotateLeft} />
             <span>{t('studio.tester.reset')}</span>
           </PrimaryBtn>

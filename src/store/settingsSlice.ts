@@ -29,7 +29,11 @@ import {
   type StudioBehaviorConfig,
   type StudioProfile,
 } from 'src/utils/studio-profiles';
-import type {StudioComboSlot, StudioTapDanceSlot} from 'src/utils/keyboard-api';
+import type {
+  StudioComboSlot,
+  StudioDebounceMode,
+  StudioTapDanceSlot,
+} from 'src/utils/keyboard-api';
 import type {RgbTuple} from 'src/utils/qk61-led-map';
 
 const STUDIO_KEYCAP_THEME = {
@@ -240,7 +244,12 @@ const settingsSlice = createSlice({
     },
     setBehaviorTiming: (
       state,
-      action: PayloadAction<{tappingTermMs?: number; comboTermMs?: number}>,
+      action: PayloadAction<{
+        tappingTermMs?: number;
+        comboTermMs?: number;
+        debounceMode?: StudioDebounceMode;
+        debounceMs?: number;
+      }>,
     ) => {
       if (action.payload.tappingTermMs !== undefined) {
         state.behaviors.tappingTermMs = Math.max(
@@ -252,6 +261,16 @@ const settingsSlice = createSlice({
         state.behaviors.comboTermMs = Math.max(
           20,
           Math.min(120, Math.round(action.payload.comboTermMs)),
+        );
+      }
+      if (action.payload.debounceMode !== undefined) {
+        state.behaviors.debounceMode =
+          action.payload.debounceMode === 1 ? 1 : 0;
+      }
+      if (action.payload.debounceMs !== undefined) {
+        state.behaviors.debounceMs = Math.max(
+          1,
+          Math.min(25, Math.round(action.payload.debounceMs)),
         );
       }
       saveStudioBehaviors(state.behaviors);
@@ -288,6 +307,15 @@ const settingsSlice = createSlice({
         state.behaviors.comboTermMs = Math.max(
           20,
           Math.min(120, Math.round(inc.comboTermMs)),
+        );
+      }
+      if (inc.debounceMode === 0 || inc.debounceMode === 1) {
+        state.behaviors.debounceMode = inc.debounceMode;
+      }
+      if (typeof inc.debounceMs === 'number') {
+        state.behaviors.debounceMs = Math.max(
+          1,
+          Math.min(25, Math.round(inc.debounceMs)),
         );
       }
       if (Array.isArray(inc.tapDanceSlots)) {

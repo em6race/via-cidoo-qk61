@@ -1,10 +1,16 @@
-import type {StudioComboSlot, StudioTapDanceSlot} from './keyboard-api';
+import type {
+  StudioComboSlot,
+  StudioDebounceMode,
+  StudioTapDanceSlot,
+} from './keyboard-api';
 import type {RgbTuple} from './qk61-led-map';
 import type {LightingScene, MacroMetaEntry} from './studio-metadata';
 
 export type StudioBehaviorConfig = {
   tappingTermMs: number;
   comboTermMs: number;
+  debounceMode?: StudioDebounceMode;
+  debounceMs?: number;
   tapDanceSlots: StudioTapDanceSlot[];
   comboSlots: StudioComboSlot[];
 };
@@ -52,6 +58,8 @@ export function createDefaultBehaviorConfig(): StudioBehaviorConfig {
   return {
     tappingTermMs: 200,
     comboTermMs: 45,
+    debounceMode: 0,
+    debounceMs: 5,
     tapDanceSlots: createDefaultTapDanceSlots(),
     comboSlots: createDefaultComboSlots(),
   };
@@ -72,6 +80,11 @@ export function loadStudioBehaviors(): StudioBehaviorConfig {
         typeof parsed.comboTermMs === 'number'
           ? Math.max(20, Math.min(120, Math.round(parsed.comboTermMs)))
           : defaults.comboTermMs,
+      debounceMode: parsed.debounceMode === 1 ? 1 : 0,
+      debounceMs:
+        typeof parsed.debounceMs === 'number'
+          ? Math.max(1, Math.min(25, Math.round(parsed.debounceMs)))
+          : defaults.debounceMs,
       tapDanceSlots: defaults.tapDanceSlots.map((slotDef, i) => {
         const src = parsed.tapDanceSlots?.[i];
         return src

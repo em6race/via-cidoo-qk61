@@ -1,6 +1,6 @@
 export type StudioMode = 'remap' | 'rgb' | 'macros' | 'profiles' | 'tester';
 
-export type RemapTab = 'actions' | 'holdTap' | 'tapDance' | 'combos';
+export type RemapTab = 'actions' | 'holdTap' | 'tapDance' | 'combos' | 'response';
 export type RgbTab = 'global' | 'perKey' | 'scenes';
 export type UtilityDrawer = 'firmware' | 'manual' | null;
 

@@ -169,6 +169,12 @@ export const fetchStudioTelemetry =
           setBehaviorTiming({
             tappingTermMs: telemetry.tappingTermMs,
             comboTermMs: telemetry.comboTermMs,
+            ...(telemetry.v4Supported
+              ? {
+                  debounceMode: telemetry.debounceMode,
+                  debounceMs: telemetry.debounceMs,
+                }
+              : {}),
           }),
         );
       }
@@ -203,6 +209,12 @@ export const loadStudioBehaviorsFromDevice =
       importBehaviorConfig({
         tappingTermMs: telemetry.tappingTermMs,
         comboTermMs: telemetry.comboTermMs,
+        ...(telemetry.v4Supported
+          ? {
+              debounceMode: telemetry.debounceMode,
+              debounceMs: telemetry.debounceMs,
+            }
+          : {}),
         ...(tdList.length === 8 ? {tapDanceSlots: tdList} : {}),
         ...(comboList.length === 8 ? {comboSlots: comboList} : {}),
       }),
@@ -321,6 +333,7 @@ export const setStudioHardwareOption =
         patch.debounceMs !== undefined
           ? patch.debounceMs
           : (current?.debounceMs ?? 5);
+      dispatch(setBehaviorTiming({debounceMode: nextMode, debounceMs: nextMs}));
       await api.setStudioDebounce(nextMode, nextMs);
     }
     if (patch.fnHintEnabled !== undefined) {
