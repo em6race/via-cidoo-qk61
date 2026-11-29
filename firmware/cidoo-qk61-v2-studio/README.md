@@ -6,13 +6,13 @@
 
 ## Що всередині
 
-- **Готовий бінарник:** [../../public/firmware/cidoo_qk61_v2_studio.bin](../../public/firmware/cidoo_qk61_v2_studio.bin)
-  - Розмір: `77 324` байт (`0x12E0C`, запас `36 340` байт до сторінки Flash Studio `0x1BC00` перед EEPROM `0x1C000`)
-  - `SHA256`: `5EFFBC837B3AC539C08BCBC579FE17546855010EC5D23E5C9C0ED3A5C4CE4CC1`
-  - VIA Protocol: `13` (`0x0D`), Firmware ID: `0x53524703`, Keycodes version: `0x00000009`
+- **Готовий бінарник (Studio v4):** [../../public/firmware/cidoo_qk61_v2_studio.bin](../../public/firmware/cidoo_qk61_v2_studio.bin)
+  - Розмір: `81 248` байт (`0x13D60`, запас `32 416` байт до сторінки Flash Studio `0x1BC00` перед EEPROM `0x1C000`)
+  - `SHA256`: `B78C6472B15705DEC91B67C5C02271335EB4D5E056B27D74506DE8407068D226`
+  - VIA Protocol: `13` (`0x0D`), Firmware ID: `0x53524704` (`Studio v4`, `STUDIO_FLASH_VERSION = 4`), Keycodes version: `0x00000009`
   - SignalRGB Raw HID: `0x21..0x28` (`64` світлодіоди: клавіші `0..60` + Logo `61..63`)
-  - Studio Channel `4` (`0x07`/`0x08` cmd `0x04`): телеметрія батареї/зарядки, `NKRO`/`WinLock`/`Win-Mac`, автосон підсвітки, збереження Per-Key арту у Flash `0x1BC00`, апаратний **FACEIT Snap Tap** (`ST_SNAP = 0x7E40` на `FN + P`, SOCD Last Input Priority для `W/S` і `A/D`, індикатор бічної Logo-панельки `61..63` з відновленням базового Logo LED у режимі Premier/OFF, завжди стартує `OFF`), захищений перехід у завантажувач (`0xA5 5A C1 D0`), живий тест матриці (`VIA_INSECURE = yes`).
-- **Кеймап:** [`keymaps/studio/`](keymaps/studio/) (`rules.mk`, `config.h`, `keymap.c`)
+  - Studio Channel `4` (`0x07`/`0x08` cmd `0x04`): телеметрія батареї/зарядки, `NKRO`/`WinLock`/`Win-Mac`, автосон підсвітки, збереження Per-Key арту (включно з «Сердечком») з авто-міграцією Flash v2/v3 → v4 (`0x1BC00`), апаратний **FACEIT Snap Tap** (`ST_SNAP = 0x7E40` на `FN + P`, SOCD Last Input Priority для `W/S` і `A/D`, індикатор бічної Logo-панельки `61..63` з відновленням базового Logo LED у режимі Premier/OFF, завжди стартує `OFF`), **Тюнінг Debounce у реальному часі** (`0x0F`: `DEBOUNCE_TYPE = custom` у `studio_debounce.c`, пресети Esports Eager `1–2 мс`, Standard `5 мс`, Safe Sym Defer `8 мс`), **Fn Layer Hint** (`0x10`: жива підсвітка задіяних біндів шару `2`/`3` поверх будь-якого RGB-режиму або вимкненого `RM_TOGG`), **BT / 2.4G Eco Mode** (`0x11`: автозниження яскравості ~25% або гасіння матриці `0..60` на батареї нижче порогу із збереженням бічного індикатора FACEIT Snap Tap на `LED 61..63`), динамічний Tapping Term / Tap Dance (`TD1–TD8`) / Matrix Combos, захищений перехід у завантажувач (`0xA5 5A C1 D0`), живий тест матриці (`VIA_INSECURE = yes`).
+- **Кеймап:** [`keymaps/studio/`](keymaps/studio/) (`rules.mk`, `config.h`, `keymap.c`, `studio_debounce.c`)
 - **Патч QMK:** [`patches/via-signalrgb.patch`](patches/via-signalrgb.patch) поверх `SRGBmods/EpomakerQMK` (коміт `b72bc615241a8327f3823ba39f8650bbade64eae`):
   1. Усі кейси `0x21..0x28` у `raw_hid_receive()` завершуються `return;` (не дублюють ехо через `raw_hid_send()` на потокових пакетах `0x24`/`0x25`/`0x26`).
   2. `led_streaming()` масштабує R/G/B через `scale8(..., RGB_MATRIX_MAXIMUM_BRIGHTNESS)` (безпечний ліміт струму) і відстежує стан потокового режиму (`g_signalrgb_stream_active`).

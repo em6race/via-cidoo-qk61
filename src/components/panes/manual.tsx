@@ -204,6 +204,16 @@ const SHORTCUTS: ShortcutEntry[] = [
     noteEn:
       'Works autonomously over Bluetooth, 2.4G, and USB. While active, only the side Logo LED panel turns solid orange (customizable in Firmware), restoring your saved Logo LED settings when turned off. Always boots OFF (Normal/Premier) after power-on.',
   },
+  {
+    keys: ['FN (Hold)'],
+    category: 'rgb',
+    actionUk: 'Fn Layer Hint — підсвітка задіяних клавіш шару в реальному часі (Studio v4)',
+    actionEn: 'Fn Layer Hint — Real-time active layer key overlay (Studio v4)',
+    noteUk:
+      'Працює поверх Flash Heart і навіть при вимкненому RGB: F1–F12 (білий), BLE1–3/2.4G (синій), FN+P (колір Snap Tap), навігація (м’ятний). Вимикається у вкладці Firmware або Lighting Studio.',
+    noteEn:
+      'Works over Flash Heart or even with RGB toggled OFF: F1–F12 (ice-white), BLE1–3/2.4G (blue), FN+P (Snap Tap status), nav/arrows (mint). Configurable in Firmware & Lighting Studio.',
+  },
   // RGB & Logo
   {
     keys: ['FN', 'Backspace'],
@@ -809,6 +819,11 @@ export const ManualPane: React.FC = () => {
                     ? 'Низький заряд: клавіша FN починає безперервно блимати червоним.'
                     : 'Low battery warning: the FN key flashes red continuously.'}
                 </li>
+                <li>
+                  {uk
+                    ? 'BT / 2.4G Eco (Studio v4): на батареї нижче вибраного порогу (15%/20%/30%) автоматично приглушує (~25%) або гасить матрицю, залишаючи бічний індикатор FACEIT Snap Tap (LED 61..63) активним.'
+                    : 'BT / 2.4G Eco (Studio v4): on battery below the configured threshold (15%/20%/30%), automatically dims (~25%) or blanks main keys while keeping the FACEIT Snap Tap Logo LED (61..63) visible.'}
+                </li>
               </InfoList>
             </SectionCard>
 
@@ -837,6 +852,11 @@ export const ManualPane: React.FC = () => {
                   {uk
                     ? 'Забули як викликати тильду ~ або ` ? Натисніть FN + Esc (або Shift + FN + Esc для ~).'
                     : 'Need ` or ~ on a 60% layout? Press FN + Esc (or Shift + FN + Esc for ~).'}
+                </li>
+                <li>
+                  {uk
+                    ? 'Потрібен швидкий відгук у шутерах (CS2) або захист від дабл-кліків? Налаштуйте Debounce (Esports Eager 1–2 ms, Standard 5 ms або Safe Sym Defer 8 ms) у вкладці Firmware (Studio v4).'
+                    : 'Need esports trigger response or anti-double-click filtering? Tune live switch Debounce (Esports Eager 1–2 ms, Standard 5 ms, Safe Sym Defer 8 ms) in the Firmware tab (Studio v4).'}
                 </li>
               </InfoList>
             </SectionCard>

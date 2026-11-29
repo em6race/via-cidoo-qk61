@@ -703,6 +703,88 @@ export const RgbInspector: React.FC = () => {
                   </StudioBtn>
                 </SpaceBetween>
               )}
+
+              {telemetry?.v4Supported && (
+                <>
+                  <SpaceBetween>
+                    <div style={{display: 'flex', flexDirection: 'column', gap: 2}}>
+                      <CardTitle>{t('studio.rgb.fnHintTitle')}</CardTitle>
+                      <MutedText>{t('studio.rgb.fnHintDesc')}</MutedText>
+                    </div>
+                    <StudioBtn
+                      type="button"
+                      $active={telemetry.fnHintEnabled}
+                      onClick={() =>
+                        dispatch(
+                          setStudioHardwareOption({
+                            fnHintEnabled: !telemetry.fnHintEnabled,
+                          }),
+                        )
+                      }
+                    >
+                      {telemetry.fnHintEnabled ? t('Yes') : t('No')}
+                    </StudioBtn>
+                  </SpaceBetween>
+
+                  <SpaceBetween>
+                    <div style={{display: 'flex', flexDirection: 'column', gap: 2}}>
+                      <MutedText>{t('studio.rgb.btEcoTitle')}</MutedText>
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          color: telemetry.btEcoActive
+                            ? '#fbbf24'
+                            : 'var(--color_label)',
+                        }}
+                      >
+                        {telemetry.btEcoThreshold === 0
+                          ? t('studio.rgb.btEcoOff')
+                          : telemetry.btEcoActive
+                            ? t('studio.rgb.btEcoActive', {
+                                pct: telemetry.btEcoThreshold,
+                              })
+                            : t('studio.rgb.btEcoStandby', {
+                                pct: telemetry.btEcoThreshold,
+                              })}
+                      </span>
+                    </div>
+                    <RowWrap style={{justifyContent: 'flex-end'}}>
+                      <SelectInput
+                        value={telemetry.btEcoThreshold}
+                        onChange={(e) =>
+                          dispatch(
+                            setStudioHardwareOption({
+                              btEcoThreshold: Number(e.target.value),
+                            }),
+                          )
+                        }
+                      >
+                        {[0, 15, 20, 30].map((pct) => (
+                          <option key={pct} value={pct}>
+                            {pct === 0 ? t('studio.rgb.btEcoOff') : `${pct}%`}
+                          </option>
+                        ))}
+                      </SelectInput>
+                      <StudioBtn
+                        type="button"
+                        $active={telemetry.btEcoAction === 1}
+                        disabled={telemetry.btEcoThreshold === 0}
+                        onClick={() =>
+                          dispatch(
+                            setStudioHardwareOption({
+                              btEcoAction: telemetry.btEcoAction === 1 ? 0 : 1,
+                            }),
+                          )
+                        }
+                      >
+                        {telemetry.btEcoAction === 1
+                          ? t('studio.rgb.btEcoBlank')
+                          : t('studio.rgb.btEcoDim')}
+                      </StudioBtn>
+                    </RowWrap>
+                  </SpaceBetween>
+                </>
+              )}
             </Card>
           </>
         )}

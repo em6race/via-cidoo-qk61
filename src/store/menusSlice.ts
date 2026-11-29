@@ -14,7 +14,9 @@ import {
 } from 'src/components/panes/configure-panes/custom/menu-generator';
 import {
   KeyboardAPI,
+  type StudioBtEcoAction,
   type StudioComboSlot,
+  type StudioDebounceMode,
   type StudioHardwareTelemetry,
   type StudioTapDanceSlot,
   UISyncCustomMenuCommandTarget,
@@ -274,6 +276,11 @@ export const setStudioHardwareOption =
     snapTapEnabled?: boolean;
     snapTapAxes?: number;
     snapTapColor?: [number, number, number];
+    debounceMode?: StudioDebounceMode;
+    debounceMs?: number;
+    fnHintEnabled?: boolean;
+    btEcoThreshold?: number;
+    btEcoAction?: StudioBtEcoAction;
   }): AppThunk<Promise<StudioHardwareTelemetry | null>> =>
   async (dispatch, getState) => {
     const state = getState();
@@ -282,6 +289,7 @@ export const setStudioHardwareOption =
     if (!device || isOfflineDevicePath(device.path) || !api) {
       return null;
     }
+    const current = getSelectedStudioTelemetry(state);
     if (patch.nkro !== undefined) {
       await api.setStudioNkro(patch.nkro);
     }
@@ -298,12 +306,36 @@ export const setStudioHardwareOption =
       await api.setStudioSnapTapColor(patch.snapTapColor);
     }
     if (patch.snapTapEnabled !== undefined || patch.snapTapAxes !== undefined) {
-      const current = getSelectedStudioTelemetry(state);
       const nextEnabled =
         patch.snapTapEnabled !== undefined
           ? patch.snapTapEnabled
           : Boolean(current?.snapTapEnabled);
       await api.setStudioSnapTap(nextEnabled, patch.snapTapAxes);
+    }
+    if (patch.debounceMode !== undefined || patch.debounceMs !== undefined) {
+      const nextMode =
+        patch.debounceMode !== undefined
+          ? patch.debounceMode
+          : (current?.debounceMode ?? 0);
+      const nextMs =
+        patch.debounceMs !== undefined
+          ? patch.debounceMs
+          : (current?.debounceMs ?? 5);
+      await api.setStudioDebounce(nextMode, nextMs);
+    }
+    if (patch.fnHintEnabled !== undefined) {
+      await api.setStudioFnHint(patch.fnHintEnabled);
+    }
+    if (patch.btEcoThreshold !== undefined || patch.btEcoAction !== undefined) {
+      const nextThresh =
+        patch.btEcoThreshold !== undefined
+          ? patch.btEcoThreshold
+          : (current?.btEcoThreshold ?? 20);
+      const nextAction =
+        patch.btEcoAction !== undefined
+          ? patch.btEcoAction
+          : (current?.btEcoAction ?? 0);
+      await api.setStudioBtEco(nextThresh, nextAction);
     }
     return dispatch(fetchStudioTelemetry());
   };

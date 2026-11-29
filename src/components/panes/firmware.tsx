@@ -42,6 +42,10 @@ import {
 } from 'src/store/firmwareSlice';
 import {formatNumberAsHex} from 'src/utils/format';
 import {formatKeycodesVersion} from 'src/utils/keycodes-version';
+import type {
+  StudioBtEcoAction,
+  StudioDebounceMode,
+} from 'src/utils/keyboard-api';
 import {isOfflineDevicePath} from 'src/utils/offline-studio';
 import {
   CIDOO_QK61_V2_CUSTOM_FW_DOWNLOAD_PATH,
@@ -573,6 +577,11 @@ export const FirmwarePane: React.FC = () => {
     snapTapEnabled?: boolean;
     snapTapAxes?: number;
     snapTapColor?: [number, number, number];
+    debounceMode?: StudioDebounceMode;
+    debounceMs?: number;
+    fnHintEnabled?: boolean;
+    btEcoThreshold?: number;
+    btEcoAction?: StudioBtEcoAction;
   }) => {
     setHwBusy(true);
     try {
@@ -892,6 +901,52 @@ export const FirmwarePane: React.FC = () => {
                             : 'Off'}
                       </strong>
                     </span>
+                    {studioTelemetry.v4Supported && (
+                      <>
+                        <span>·</span>
+                        <span>
+                          {'Debounce:'}{' '}
+                          <strong>
+                            {studioTelemetry.debounceMode === 1 ? 'Defer' : 'Eager'}{' '}
+                            {studioTelemetry.debounceMs}ms
+                          </strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          {'Fn Hint:'}{' '}
+                          <strong>
+                            {studioTelemetry.fnHintEnabled
+                              ? uk
+                                ? 'Увімк'
+                                : 'On'
+                              : uk
+                                ? 'Вимк'
+                                : 'Off'}
+                          </strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          {'BT Eco:'}{' '}
+                          <strong
+                            style={{
+                              color: studioTelemetry.btEcoActive
+                                ? '#fbbf24'
+                                : undefined,
+                            }}
+                          >
+                            {studioTelemetry.btEcoThreshold === 0
+                              ? uk
+                                ? 'Вимк'
+                                : 'Off'
+                              : studioTelemetry.btEcoActive
+                                ? uk
+                                  ? 'АКТИВНИЙ'
+                                  : 'ACTIVE'
+                                : `< ${studioTelemetry.btEcoThreshold}%`}
+                          </strong>
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   <ActionRow>
@@ -1180,9 +1235,328 @@ export const FirmwarePane: React.FC = () => {
                       }}
                     >
                       {uk
-                        ? 'Для апаратного FACEIT Snap Tap (FN + P) оновіть прошивку до Studio v3 (0x53524703) через FIRMWARE.BIN.'
-                        : 'Update to Studio v3 firmware (0x53524703) via FIRMWARE.BIN to unlock hardware FACEIT Snap Tap (FN + P).'}
+                        ? 'Для апаратного FACEIT Snap Tap (FN + P), тюнінгу Debounce, Fn Layer Hint і BT Eco оновіть прошивку до Studio v4 (0x53524704) через FIRMWARE.BIN.'
+                        : 'Update to Studio v4 firmware (0x53524704) via FIRMWARE.BIN to unlock hardware FACEIT Snap Tap (FN + P), real-time Debounce, Fn Layer Hint, and BT Eco.'}
                     </div>
+                  )}
+
+                  {studioTelemetry.v4Supported ? (
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                        gap: 12,
+                      }}
+                    >
+                      <div
+                        style={{
+                          padding: 12,
+                          borderRadius: 10,
+                          border: '1px solid var(--border_color_cell)',
+                          background: 'var(--bg_outside-accent)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 10,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <strong style={{fontSize: 13, color: 'var(--color_label-highlighted)'}}>
+                            {uk ? 'Тюнінг Debounce (відгук свічів)' : 'Real-Time Switch Debounce'}
+                          </strong>
+                          <code style={{fontSize: 11, color: 'var(--color_accent-text, var(--color_accent))'}}>
+                            {studioTelemetry.debounceMode === 1 ? 'Sym Defer' : 'Asym Eager'} · {studioTelemetry.debounceMs} ms
+                          </code>
+                        </div>
+
+                        <div style={{fontSize: 12, lineHeight: 1.45, color: 'var(--color_label)'}}>
+                          {uk
+                            ? 'Змінює алгоритм у реальному часі без перепрошивки та зберігається у Flash 0x1BC00.'
+                            : 'Tunes per-key debounce algorithm live in Flash 0x1BC00 without reflashing.'}
+                        </div>
+
+                        <div style={{display: 'flex', flexWrap: 'wrap', gap: 6}}>
+                          {(
+                            [
+                              {labelUk: 'Esports 1 ms', labelEn: 'Esports 1 ms', mode: 0 as const, ms: 1},
+                              {labelUk: 'CS2 Eager 2 ms', labelEn: 'Esports 2 ms', mode: 0 as const, ms: 2},
+                              {labelUk: 'Standard 5 ms', labelEn: 'Standard 5 ms', mode: 0 as const, ms: 5},
+                              {labelUk: 'Safe Defer 8 ms', labelEn: 'Safe Defer 8 ms', mode: 1 as const, ms: 8},
+                            ] as const
+                          ).map((preset) => {
+                            const active =
+                              studioTelemetry.debounceMode === preset.mode &&
+                              studioTelemetry.debounceMs === preset.ms;
+                            return (
+                              <SecondaryBtn
+                                key={`${preset.mode}-${preset.ms}`}
+                                type="button"
+                                disabled={hwBusy}
+                                style={{
+                                  height: 28,
+                                  padding: '0 10px',
+                                  fontSize: 12,
+                                  borderColor: active ? 'var(--color_accent)' : undefined,
+                                }}
+                                onClick={() =>
+                                  handleHardwarePatch({
+                                    debounceMode: preset.mode,
+                                    debounceMs: preset.ms,
+                                  })
+                                }
+                              >
+                                {uk ? preset.labelUk : preset.labelEn}
+                              </SecondaryBtn>
+                            );
+                          })}
+                        </div>
+
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            gap: 8,
+                            fontSize: 12,
+                            color: 'var(--color_label)',
+                          }}
+                        >
+                          <SecondaryBtn
+                            type="button"
+                            disabled={hwBusy}
+                            style={{height: 28, padding: '0 10px', fontSize: 12}}
+                            onClick={() =>
+                              handleHardwarePatch({
+                                debounceMode: studioTelemetry.debounceMode === 1 ? 0 : 1,
+                              })
+                            }
+                          >
+                            {studioTelemetry.debounceMode === 1
+                              ? uk
+                                ? 'Режим: Anti-DoubleClick (Sym Defer)'
+                                : 'Mode: Safe (Sym Defer)'
+                              : uk
+                                ? 'Режим: Eager Press (Швидкий відгук)'
+                                : 'Mode: Fast Press (Asym Eager)'}
+                          </SecondaryBtn>
+
+                          <div style={{display: 'inline-flex', alignItems: 'center', gap: 6}}>
+                            <SecondaryBtn
+                              type="button"
+                              disabled={hwBusy || studioTelemetry.debounceMs <= 1}
+                              style={{height: 28, padding: '0 8px', fontSize: 12}}
+                              onClick={() =>
+                                handleHardwarePatch({
+                                  debounceMs: Math.max(1, studioTelemetry.debounceMs - 1),
+                                })
+                              }
+                            >
+                              -
+                            </SecondaryBtn>
+                            <code style={{minWidth: 42, textAlign: 'center'}}>
+                              {studioTelemetry.debounceMs} ms
+                            </code>
+                            <SecondaryBtn
+                              type="button"
+                              disabled={hwBusy || studioTelemetry.debounceMs >= 25}
+                              style={{height: 28, padding: '0 8px', fontSize: 12}}
+                              onClick={() =>
+                                handleHardwarePatch({
+                                  debounceMs: Math.min(25, studioTelemetry.debounceMs + 1),
+                                })
+                              }
+                            >
+                              +
+                            </SecondaryBtn>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          padding: 12,
+                          borderRadius: 10,
+                          border: '1px solid var(--border_color_cell)',
+                          background: 'var(--bg_outside-accent)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 10,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <strong style={{fontSize: 13, color: 'var(--color_label-highlighted)'}}>
+                            {uk ? 'Підсвітка Fn-шару в реальному часі' : 'Real-Time Fn Layer Hint'}
+                          </strong>
+                          <SecondaryBtn
+                            type="button"
+                            disabled={hwBusy}
+                            style={{
+                              height: 28,
+                              padding: '0 10px',
+                              fontSize: 12,
+                              borderColor: studioTelemetry.fnHintEnabled
+                                ? 'var(--color_accent)'
+                                : undefined,
+                            }}
+                            onClick={() =>
+                              handleHardwarePatch({
+                                fnHintEnabled: !studioTelemetry.fnHintEnabled,
+                              })
+                            }
+                          >
+                            {studioTelemetry.fnHintEnabled
+                              ? uk
+                                ? 'Увімкнено'
+                                : 'Enabled'
+                              : uk
+                                ? 'Вимкнено'
+                                : 'Off'}
+                          </SecondaryBtn>
+                        </div>
+
+                        <div style={{fontSize: 12, lineHeight: 1.45, color: 'var(--color_label)'}}>
+                          {uk
+                            ? 'Поки затиснуто FN, підсвічує лише активні клавіші шару 2/3 поверх Flash Heart чи вимкненого RGB (RM_TOGG): F1–F12 — білим/блакитним, BLE1–3/2.4G — синім, FN+P Snap Tap — статусом, стрілки/навігація — м’ятним.'
+                            : 'While holding FN, highlights only mapped Layer 2/3 keys over any RGB mode (including Flash Heart or RGB OFF): F1–F12 ice-white, BLE1–3/2.4G blue, FN+P Snap Tap status color, nav/arrows mint.'}
+                        </div>
+
+                        <div
+                          style={{
+                            paddingTop: 8,
+                            borderTop: '1px solid var(--border_color_cell)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 8,
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 8,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <strong style={{fontSize: 13, color: 'var(--color_label-highlighted)'}}>
+                              {uk ? 'Бездротова автоекономія (BT / 2.4G Eco)' : 'Wireless / BT Eco Mode'}
+                            </strong>
+                            <span
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 600,
+                                color: studioTelemetry.btEcoActive
+                                  ? '#fbbf24'
+                                  : 'var(--color_label)',
+                              }}
+                            >
+                              {studioTelemetry.btEcoThreshold === 0
+                                ? uk
+                                  ? 'Вимкнено'
+                                  : 'Disabled'
+                                : studioTelemetry.btEcoActive
+                                  ? uk
+                                    ? `ЕКО АКТИВНЕ (< ${studioTelemetry.btEcoThreshold}%)`
+                                    : `ECO ACTIVE (< ${studioTelemetry.btEcoThreshold}%)`
+                                  : uk
+                                    ? `Очікування (< ${studioTelemetry.btEcoThreshold}% на батареї)`
+                                    : `Armed (< ${studioTelemetry.btEcoThreshold}% on battery)`}
+                            </span>
+                          </div>
+
+                          <div style={{display: 'flex', flexWrap: 'wrap', gap: 6}}>
+                            {[0, 15, 20, 30].map((pct) => (
+                              <SecondaryBtn
+                                key={pct}
+                                type="button"
+                                disabled={hwBusy}
+                                style={{
+                                  height: 28,
+                                  padding: '0 10px',
+                                  fontSize: 12,
+                                  borderColor:
+                                    studioTelemetry.btEcoThreshold === pct
+                                      ? 'var(--color_accent)'
+                                      : undefined,
+                                }}
+                                onClick={() => handleHardwarePatch({btEcoThreshold: pct})}
+                              >
+                                {pct === 0 ? (uk ? 'Вимк' : 'Off') : `< ${pct}%`}
+                              </SecondaryBtn>
+                            ))}
+                            <SecondaryBtn
+                              type="button"
+                              disabled={hwBusy || studioTelemetry.btEcoThreshold === 0}
+                              style={{
+                                height: 28,
+                                padding: '0 10px',
+                                fontSize: 12,
+                                borderColor:
+                                  studioTelemetry.btEcoAction === 0
+                                    ? 'var(--color_accent)'
+                                    : undefined,
+                              }}
+                              onClick={() => handleHardwarePatch({btEcoAction: 0})}
+                            >
+                              {uk ? 'Приглушити ~25%' : 'Dim ~25%'}
+                            </SecondaryBtn>
+                            <SecondaryBtn
+                              type="button"
+                              disabled={hwBusy || studioTelemetry.btEcoThreshold === 0}
+                              style={{
+                                height: 28,
+                                padding: '0 10px',
+                                fontSize: 12,
+                                borderColor:
+                                  studioTelemetry.btEcoAction === 1
+                                    ? 'var(--color_accent)'
+                                    : undefined,
+                              }}
+                              onClick={() => handleHardwarePatch({btEcoAction: 1})}
+                            >
+                              {uk ? 'Гасити матрицю' : 'Blank Keys'}
+                            </SecondaryBtn>
+                          </div>
+
+                          <div style={{fontSize: 11.5, lineHeight: 1.45, color: 'var(--color_label)'}}>
+                            {uk
+                              ? 'Не змінює EEPROM і Flash Heart; бічний індикатор FACEIT Snap Tap (LED 61..63) завжди залишається видимим, а при підключенні USB-C яскравість відновлюється автоматично.'
+                              : 'Preserves EEPROM and Flash Heart; keeps the FACEIT Snap Tap Logo LED (61..63) visible at all times and restores automatically when charging or on USB.'}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    studioTelemetry.supported && (
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: 'var(--color_label)',
+                          padding: '8px 10px',
+                          borderRadius: 8,
+                          border: '1px solid var(--border_color_cell)',
+                        }}
+                      >
+                        {uk
+                          ? 'Оновіть прошивку до Studio v4 (0x53524704), щоб керувати Debounce у реальному часі, Fn Layer Hint і BT Eco з цієї вкладки.'
+                          : 'Upgrade firmware to Studio v4 (0x53524704) to unlock Real-Time Debounce, Fn Layer Hint, and BT Eco controls here.'}
+                      </div>
+                    )
                   )}
                 </div>
               )}
@@ -1268,8 +1642,8 @@ export const FirmwarePane: React.FC = () => {
               />
               <div>
                 {uk
-                  ? `Порада: Для поклавішного малювання («Сердечко» / SignalRGB + Flash-збереження), FACEIT Snap Tap (FN + P з індикацією бічної Logo-панельки), динамічного Tapping Term (ms), Tap Dance (TD1–TD8), 2-клавішних матричних комбо, телеметрії та тесту матриці завантажте прошивку Studio v3 (0x53524704, 79 412 Б) кнопкою вище. Офіційний заводський відкат (CIDOO QK61 V2 V0102 з cidootech.com) прошивається тим самим способом через FIRMWARE.BIN.`
-                  : `Tip: For live 61-key RGB painting (Heart / SignalRGB + Flash persistence), FACEIT Snap Tap (FN + P), dynamic Tapping Term (ms), Tap Dance slots (TD1–TD8), 2-Key Matrix Combos, telemetry, and Matrix Tester, download Studio v3 FIRMWARE.BIN (0x53524704, 79,412 B) above. Restore official factory firmware from cidootech.com anytime using FIRMWARE.BIN.`}
+                  ? `Порада: Для поклавішного малювання («Сердечко» / SignalRGB + Flash-збереження), FACEIT Snap Tap (FN + P з індикацією бічної Logo-панельки), тюнінгу Debounce (1–25 ms), Fn Layer Hint, BT / 2.4G Eco, динамічного Tapping Term (ms), Tap Dance (TD1–TD8), 2-клавішних матричних комбо, телеметрії та тесту матриці завантажте прошивку Studio v4 (0x53524704, 81 248 Б) кнопкою вище. Офіційний заводський відкат (CIDOO QK61 V2 V0102 з cidootech.com) прошивається тим самим способом через FIRMWARE.BIN.`
+                  : `Tip: For live 61-key RGB painting (Heart / SignalRGB + Flash persistence), FACEIT Snap Tap (FN + P), live Debounce tuning (1–25 ms), Fn Layer Hint, BT / 2.4G Eco, dynamic Tapping Term (ms), Tap Dance slots (TD1–TD8), 2-Key Matrix Combos, telemetry, and Matrix Tester, download Studio v4 FIRMWARE.BIN (0x53524704, 81,248 B) above. Restore official factory firmware from cidootech.com anytime using FIRMWARE.BIN.`}
               </div>
             </WarningNote>
           </SectionCard>

@@ -228,8 +228,14 @@ const enum StudioValueId {
   TIMING = 0x0c,
   TD_SLOT = 0x0d,
   COMBO_SLOT = 0x0e,
+  DEBOUNCE = 0x0f,
+  FN_HINT = 0x10,
+  BT_ECO = 0x11,
   BOOTLOADER = 0x7e,
 }
+
+export type StudioDebounceMode = 0 | 1; // 0 = Asym Eager/Defer, 1 = Sym Defer
+export type StudioBtEcoAction = 0 | 1; // 0 = Dim ~25%, 1 = Blank main matrix
 
 export interface StudioTapDanceSlot {
   slot: number;
@@ -270,10 +276,18 @@ export interface StudioHardwareTelemetry {
   snapTapAxes: number; // bit 0 = A/D, bit 1 = W/S (default 3)
   snapTapColor: [number, number, number];
   v3Supported: boolean;
+  v4Supported: boolean;
   tappingTermMs: number;
   comboTermMs: number;
   tdActiveMask: number;
   comboActiveMask: number;
+  debounceMode: StudioDebounceMode;
+  debounceMs: number;
+  fnHintEnabled: boolean;
+  fnHintActive: boolean;
+  btEcoThreshold: number; // 0 = Off, or 5..50 (%)
+  btEcoAction: StudioBtEcoAction;
+  btEcoActive: boolean;
 }
 
 export class KeyboardAPI {
@@ -640,7 +654,46 @@ export class KeyboardAPI {
       const capByte = res[25] ?? 0;
       const snapTapSupported = capByte >= 1;
       const v3Supported = capByte >= 2;
+      const v4Supported = capByte >= 3;
       const tappingRaw = ((res[26] ?? 0) << 8) | (res[27] ?? 0);
+      const v4Flags = v4Supported ? (res[31] ?? 0) : 0;
+
+      let debounceMode: StudioDebounceMode = v4Flags & 0x08 ? 1 : 0;
+      let debounceMs = 5;
+      const fnHintEnabled = v4Supported ? Boolean(v4Flags & 0x01) : true;
+      const fnHintActive = v4Supported ? Boolean(v4Flags & 0x04) : false;
+      let btEcoThreshold = 20;
+      let btEcoAction: StudioBtEcoAction = 0;
+      let btEcoActive = v4Supported ? Boolean(v4Flags & 0x02) : false;
+
+      if (v4Supported) {
+        try {
+          const debRes = await this.hidCommand(
+            APICommand.CUSTOM_MENU_GET_VALUE,
+            [STUDIO_CHANNEL, StudioValueId.DEBOUNCE],
+            'STUDIO_GET_DEBOUNCE',
+            false,
+          );
+          if (debRes[0] === APICommand.CUSTOM_MENU_GET_VALUE) {
+            debounceMode = debRes[3] ? 1 : 0;
+            debounceMs = Math.max(1, Math.min(25, debRes[4] ?? 5));
+          }
+          const ecoRes = await this.hidCommand(
+            APICommand.CUSTOM_MENU_GET_VALUE,
+            [STUDIO_CHANNEL, StudioValueId.BT_ECO],
+            'STUDIO_GET_BT_ECO',
+            false,
+          );
+          if (ecoRes[0] === APICommand.CUSTOM_MENU_GET_VALUE) {
+            btEcoThreshold = ecoRes[3] ?? 20;
+            btEcoAction = ecoRes[4] ? 1 : 0;
+            btEcoActive = Boolean(ecoRes[5] ?? btEcoActive);
+          }
+        } catch {
+          // Keep flag-derived fallbacks if secondary reads fail
+        }
+      }
+
       return {
         supported: true,
         batteryPct: res[4] ?? 0,
@@ -667,10 +720,18 @@ export class KeyboardAPI {
           ? [res[22] ?? 255, res[23] ?? 68, res[24] ?? 0]
           : [255, 68, 0],
         v3Supported,
+        v4Supported,
         tappingTermMs: v3Supported && tappingRaw > 0 ? tappingRaw : 200,
         comboTermMs: v3Supported && (res[28] ?? 0) > 0 ? res[28] : 45,
         tdActiveMask: v3Supported ? (res[29] ?? 0) : 0,
         comboActiveMask: v3Supported ? (res[30] ?? 0) : 0,
+        debounceMode,
+        debounceMs,
+        fnHintEnabled,
+        fnHintActive,
+        btEcoThreshold,
+        btEcoAction,
+        btEcoActive,
       };
     } catch {
       return null;
@@ -871,6 +932,62 @@ export class KeyboardAPI {
       false,
     );
     return res[0] === APICommand.CUSTOM_MENU_SET_VALUE;
+  }
+
+  async setStudioDebounce(
+    mode: StudioDebounceMode,
+    ms: number,
+  ): Promise<{mode: StudioDebounceMode; ms: number}> {
+    const clampedMs = Math.max(1, Math.min(25, Math.round(ms)));
+    const nextMode: StudioDebounceMode = mode ? 1 : 0;
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [STUDIO_CHANNEL, StudioValueId.DEBOUNCE, nextMode, clampedMs],
+      'STUDIO_SET_DEBOUNCE',
+      false,
+    );
+    if (res[0] === APICommand.CUSTOM_MENU_SET_VALUE) {
+      return {
+        mode: res[3] ? 1 : 0,
+        ms: Math.max(1, Math.min(25, res[4] ?? clampedMs)),
+      };
+    }
+    return {mode: nextMode, ms: clampedMs};
+  }
+
+  async setStudioFnHint(enabled: boolean): Promise<boolean> {
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [STUDIO_CHANNEL, StudioValueId.FN_HINT, enabled ? 1 : 0],
+      'STUDIO_SET_FN_HINT',
+      false,
+    );
+    return res[0] === APICommand.CUSTOM_MENU_SET_VALUE
+      ? Boolean(res[3])
+      : enabled;
+  }
+
+  async setStudioBtEco(
+    thresholdPct: number,
+    action: StudioBtEcoAction,
+  ): Promise<{threshold: number; action: StudioBtEcoAction; active: boolean}> {
+    const rounded = Math.round(thresholdPct);
+    const clampedThresh = rounded <= 0 ? 0 : Math.max(5, Math.min(50, rounded));
+    const nextAction: StudioBtEcoAction = action ? 1 : 0;
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [STUDIO_CHANNEL, StudioValueId.BT_ECO, clampedThresh, nextAction],
+      'STUDIO_SET_BT_ECO',
+      false,
+    );
+    if (res[0] === APICommand.CUSTOM_MENU_SET_VALUE) {
+      return {
+        threshold: res[3] ?? clampedThresh,
+        action: res[4] ? 1 : 0,
+        active: Boolean(res[5]),
+      };
+    }
+    return {threshold: clampedThresh, action: nextAction, active: false};
   }
 
   async savePerKeyArtToFlash(leds: [number, number, number][]): Promise<boolean> {

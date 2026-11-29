@@ -65,18 +65,30 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 #include "lib/lib8tion/lib8tion.h"
 
 extern volatile bool g_signalrgb_stream_active;
+extern rgb_led_t     rgb_matrix_ws2812_array[RGB_MATRIX_LED_COUNT];
 extern void          via_custom_value_command_kb(uint8_t *data, uint8_t length);
+extern void          studio_debounce_set_config(uint8_t mode, uint8_t ms);
 
 #define QK61_STUDIO_CHANNEL        4
 #define STUDIO_FLASH_MAGIC         0x324B5153UL
 #define STUDIO_FLASH_VERSION_V2    2
-#define STUDIO_FLASH_VERSION       3
+#define STUDIO_FLASH_VERSION_V3    3
+#define STUDIO_FLASH_VERSION       4
 #define STUDIO_FLASH_ADDR          (0x1C000UL - 2UL * 0x200UL) // 0x1BC00 (512B flash page below Keyboard_Info)
 #define STUDIO_ART_LEDS            61
 #define STUDIO_TD_SLOTS            8
 #define STUDIO_COMBO_SLOTS         8
 #define STUDIO_DEFAULT_TAPPING_MS  200
 #define STUDIO_DEFAULT_COMBO_MS    45
+#define STUDIO_DEBOUNCE_ASYM_EAGER 0
+#define STUDIO_DEBOUNCE_SYM_DEFER  1
+#define STUDIO_DEFAULT_DEB_MODE    STUDIO_DEBOUNCE_ASYM_EAGER
+#define STUDIO_DEFAULT_DEB_MS      5
+#define STUDIO_DEFAULT_FN_HINT     1
+#define STUDIO_ECO_ACTION_DIM      0
+#define STUDIO_ECO_ACTION_OFF      1
+#define STUDIO_DEFAULT_ECO_THRESH  20
+#define STUDIO_DEFAULT_ECO_ACTION  STUDIO_ECO_ACTION_DIM
 #define STUDIO_FLAG_ART_ENABLED    (1U << 0)
 #define STUDIO_FLAG_SNAP_KEY_BOUND (1U << 1)
 #define STUDIO_FLAG_SNAP_COLOR_SET (1U << 2)
@@ -105,6 +117,9 @@ enum {
     STUDIO_VAL_TIMING          = 0x0C,
     STUDIO_VAL_TD_SLOT         = 0x0D,
     STUDIO_VAL_COMBO_SLOT      = 0x0E,
+    STUDIO_VAL_DEBOUNCE        = 0x0F,
+    STUDIO_VAL_FN_HINT         = 0x10,
+    STUDIO_VAL_BT_ECO          = 0x11,
     STUDIO_VAL_BOOTLOADER      = 0x7E,
 };
 
@@ -147,10 +162,32 @@ typedef struct __attribute__((aligned(4))) {
     uint8_t             reserved_v3;
     studio_td_slot_t    td[STUDIO_TD_SLOTS];
     studio_combo_slot_t combos[STUDIO_COMBO_SLOTS];
+} studio_flash_v3_cfg_t;
+
+typedef struct __attribute__((aligned(4))) {
+    uint32_t            magic;
+    uint8_t             version;
+    uint8_t             flags;
+    uint8_t             rgb_idle_min;
+    uint8_t             checksum;
+    uint8_t             art[STUDIO_ART_LEDS][3];
+    uint8_t             reserved[5];
+    uint16_t            tapping_term_ms;
+    uint8_t             combo_term_ms;
+    uint8_t             reserved_v3;
+    studio_td_slot_t    td[STUDIO_TD_SLOTS];
+    studio_combo_slot_t combos[STUDIO_COMBO_SLOTS];
+    uint8_t             debounce_mode;
+    uint8_t             debounce_ms;
+    uint8_t             fn_hint_enabled;
+    uint8_t             bt_eco_threshold;
+    uint8_t             bt_eco_action;
+    uint8_t             reserved_v4[3];
 } studio_flash_cfg_t;
 
 _Static_assert(sizeof(studio_flash_v2_cfg_t) == 196, "v2 layout mismatch");
-_Static_assert(sizeof(studio_flash_cfg_t) == 328, "studio_flash_cfg_t must stay 328 bytes");
+_Static_assert(sizeof(studio_flash_v3_cfg_t) == 328, "v3 layout mismatch");
+_Static_assert(sizeof(studio_flash_cfg_t) == 336, "studio_flash_cfg_t must stay 336 bytes");
 _Static_assert((sizeof(studio_flash_cfg_t) % 4) == 0, "studio_flash_cfg_t must be 4-byte aligned");
 _Static_assert(sizeof(studio_flash_cfg_t) <= 512, "studio_flash_cfg_t must fit 128 words in md_fc_program");
 
@@ -167,6 +204,9 @@ static studio_flash_cfg_t g_studio_cfg;
 static uint8_t            g_studio_stage_art[STUDIO_ART_LEDS][3];
 static bool               g_studio_idle_sleeping = false;
 static bool               g_idle_saved_rgb_on    = false;
+static bool               g_fn_hint_active       = false;
+static bool               g_fn_hint_temp_rgb     = false;
+static bool               g_bt_eco_active        = false;
 static bool               g_pending_bootloader   = false;
 static uint32_t           g_bootloader_timer     = 0;
 static bool               g_snap_tap_enabled     = false;
@@ -203,6 +243,32 @@ static uint8_t studio_clamp_combo_ms(uint8_t ms) {
     return ms;
 }
 
+static uint8_t studio_clamp_debounce_ms(uint8_t ms) {
+    if (ms < 1U) return 1U;
+    if (ms > 25U) return 25U;
+    return ms;
+}
+
+static uint8_t studio_clamp_eco_threshold(uint8_t pct) {
+    if (pct == 0U) return 0U;
+    if (pct < 5U) return 5U;
+    if (pct > 50U) return 50U;
+    return pct;
+}
+
+static void studio_apply_v4_defaults(void) {
+    g_studio_cfg.debounce_mode    = STUDIO_DEFAULT_DEB_MODE;
+    g_studio_cfg.debounce_ms      = STUDIO_DEFAULT_DEB_MS;
+    g_studio_cfg.fn_hint_enabled  = STUDIO_DEFAULT_FN_HINT;
+    g_studio_cfg.bt_eco_threshold = STUDIO_DEFAULT_ECO_THRESH;
+    g_studio_cfg.bt_eco_action    = STUDIO_DEFAULT_ECO_ACTION;
+    memset(g_studio_cfg.reserved_v4, 0, sizeof(g_studio_cfg.reserved_v4));
+}
+
+static void studio_apply_debounce_cfg(void) {
+    studio_debounce_set_config(g_studio_cfg.debounce_mode, g_studio_cfg.debounce_ms);
+}
+
 static void studio_flash_load(void) {
     const studio_flash_cfg_t *flash_ptr = (const studio_flash_cfg_t *)(STUDIO_FLASH_ADDR - STUDIO_REMAP_OFFSET);
     memcpy(&g_studio_cfg, flash_ptr, sizeof(g_studio_cfg));
@@ -216,7 +282,34 @@ static void studio_flash_load(void) {
             g_studio_cfg.tapping_term_ms ? studio_clamp_tapping_ms(g_studio_cfg.tapping_term_ms) : STUDIO_DEFAULT_TAPPING_MS;
         g_studio_cfg.combo_term_ms =
             g_studio_cfg.combo_term_ms ? studio_clamp_combo_ms(g_studio_cfg.combo_term_ms) : STUDIO_DEFAULT_COMBO_MS;
+        g_studio_cfg.debounce_mode = g_studio_cfg.debounce_mode ? STUDIO_DEBOUNCE_SYM_DEFER : STUDIO_DEBOUNCE_ASYM_EAGER;
+        g_studio_cfg.debounce_ms =
+            g_studio_cfg.debounce_ms ? studio_clamp_debounce_ms(g_studio_cfg.debounce_ms) : STUDIO_DEFAULT_DEB_MS;
+        g_studio_cfg.fn_hint_enabled  = g_studio_cfg.fn_hint_enabled ? 1 : 0;
+        g_studio_cfg.bt_eco_threshold = studio_clamp_eco_threshold(g_studio_cfg.bt_eco_threshold);
+        g_studio_cfg.bt_eco_action    = g_studio_cfg.bt_eco_action ? STUDIO_ECO_ACTION_OFF : STUDIO_ECO_ACTION_DIM;
         memcpy(g_studio_stage_art, g_studio_cfg.art, sizeof(g_studio_stage_art));
+        studio_apply_debounce_cfg();
+        return;
+    }
+
+    const studio_flash_v3_cfg_t *v3_ptr = (const studio_flash_v3_cfg_t *)(STUDIO_FLASH_ADDR - STUDIO_REMAP_OFFSET);
+    if (v3_ptr->magic == STUDIO_FLASH_MAGIC && v3_ptr->version == STUDIO_FLASH_VERSION_V3 &&
+        v3_ptr->checksum == studio_calc_checksum_len(v3_ptr, sizeof(studio_flash_v3_cfg_t), offsetof(studio_flash_v3_cfg_t, checksum))) {
+        studio_flash_v3_cfg_t v3_copy;
+        memcpy(&v3_copy, v3_ptr, sizeof(v3_copy));
+        memset(&g_studio_cfg, 0, sizeof(g_studio_cfg));
+        memcpy(&g_studio_cfg, &v3_copy, sizeof(v3_copy));
+        g_studio_cfg.version      = STUDIO_FLASH_VERSION;
+        g_studio_cfg.rgb_idle_min = v3_copy.rgb_idle_min > 60 ? 60 : v3_copy.rgb_idle_min;
+        g_studio_cfg.tapping_term_ms =
+            v3_copy.tapping_term_ms ? studio_clamp_tapping_ms(v3_copy.tapping_term_ms) : STUDIO_DEFAULT_TAPPING_MS;
+        g_studio_cfg.combo_term_ms =
+            v3_copy.combo_term_ms ? studio_clamp_combo_ms(v3_copy.combo_term_ms) : STUDIO_DEFAULT_COMBO_MS;
+        studio_apply_v4_defaults();
+        g_studio_cfg.checksum = studio_calc_checksum(&g_studio_cfg);
+        memcpy(g_studio_stage_art, g_studio_cfg.art, sizeof(g_studio_stage_art));
+        studio_apply_debounce_cfg();
         return;
     }
 
@@ -234,8 +327,10 @@ static void studio_flash_load(void) {
         memcpy(g_studio_cfg.reserved, v2_copy.reserved, sizeof(g_studio_cfg.reserved));
         g_studio_cfg.tapping_term_ms = STUDIO_DEFAULT_TAPPING_MS;
         g_studio_cfg.combo_term_ms   = STUDIO_DEFAULT_COMBO_MS;
+        studio_apply_v4_defaults();
         g_studio_cfg.checksum        = studio_calc_checksum(&g_studio_cfg);
         memcpy(g_studio_stage_art, g_studio_cfg.art, sizeof(g_studio_stage_art));
+        studio_apply_debounce_cfg();
         return;
     }
 
@@ -244,8 +339,10 @@ static void studio_flash_load(void) {
     g_studio_cfg.version         = STUDIO_FLASH_VERSION;
     g_studio_cfg.tapping_term_ms = STUDIO_DEFAULT_TAPPING_MS;
     g_studio_cfg.combo_term_ms   = STUDIO_DEFAULT_COMBO_MS;
+    studio_apply_v4_defaults();
     g_studio_cfg.checksum        = studio_calc_checksum(&g_studio_cfg);
     memset(g_studio_stage_art, 0, sizeof(g_studio_stage_art));
+    studio_apply_debounce_cfg();
 }
 
 static void studio_flash_save(void) {
@@ -307,6 +404,14 @@ static void studio_get_snap_color(uint8_t *r, uint8_t *g, uint8_t *b) {
     }
 }
 
+static void studio_get_snap_logo_rgb(uint8_t *sr, uint8_t *sg, uint8_t *sb) {
+    uint8_t r = 0, g = 0, b = 0;
+    studio_get_snap_color(&r, &g, &b);
+    *sr = scale8(r, RGB_MATRIX_MAXIMUM_BRIGHTNESS);
+    *sg = scale8(g, RGB_MATRIX_MAXIMUM_BRIGHTNESS);
+    *sb = scale8(b, RGB_MATRIX_MAXIMUM_BRIGHTNESS);
+}
+
 static void snap_refresh_logo_leds(void) {
 #if LOGO_LED_ENABLE
     Logo_Led_Update();
@@ -314,6 +419,60 @@ static void snap_refresh_logo_leds(void) {
         rgb_matrix_update_pwm_buffers();
     }
 #endif
+}
+
+static bool studio_is_on_battery(void) {
+    return (Keyboard_Info.Key_Mode != QMK_USB_MODE) && (es_stdby_pin_state == 0);
+}
+
+static void studio_update_bt_eco_state(bool force_recheck) {
+    if (!studio_is_on_battery() || g_studio_cfg.bt_eco_threshold == 0) {
+        g_bt_eco_active = false;
+        return;
+    }
+
+    uint8_t exit_thresh = g_studio_cfg.bt_eco_threshold;
+    if (!force_recheck && g_bt_eco_active) {
+        exit_thresh = (uint8_t)(g_studio_cfg.bt_eco_threshold <= 95U ? g_studio_cfg.bt_eco_threshold + 5U : 100U);
+    }
+    g_bt_eco_active = (Keyboard_Info.Batt_Number < exit_thresh);
+}
+
+static uint8_t studio_get_fn_hint_layer(void) {
+    if (!g_studio_cfg.fn_hint_enabled) {
+        return 0;
+    }
+    if (layer_state_is(_MAC_ADJUST)) {
+        return _MAC_ADJUST;
+    }
+    if (layer_state_is(_WIN_ADJUST)) {
+        return _WIN_ADJUST;
+    }
+    return 0;
+}
+
+static void studio_update_fn_hint_state(void) {
+    uint8_t hint_layer = studio_get_fn_hint_layer();
+    bool    want_hint  = (hint_layer != 0) && !g_signalrgb_stream_active;
+
+    if (want_hint) {
+        g_fn_hint_active = true;
+        if (!rgb_matrix_is_enabled()) {
+            g_fn_hint_temp_rgb = true;
+            rgb_matrix_enable_noeeprom();
+        }
+    } else {
+        g_fn_hint_active = false;
+        if (g_fn_hint_temp_rgb) {
+            g_fn_hint_temp_rgb = false;
+            rgb_matrix_disable_noeeprom();
+            for (uint8_t i = 0; i < STUDIO_ART_LEDS; i++) {
+                rgb_matrix_set_color(i, 0, 0, 0);
+            }
+            snap_refresh_logo_leds();
+            rgb_matrix_update_pwm_buffers();
+        }
+    }
 }
 
 static void snap_reconcile_axis(snap_axis_t *axis, bool active_now) {
@@ -699,12 +858,16 @@ static void studio_fill_telemetry(uint8_t *out) {
     out[19] = snap_r;
     out[20] = snap_g;
     out[21] = snap_b;
-    out[22] = 2; // v3 feature capability (Snap Tap + Timing + TD + Combos)
+    out[22] = 3; // v4 feature capability (Snap Tap + Timing + TD + Combos + Debounce + Fn Hint + BT Eco)
     out[23] = (uint8_t)(tap_ms >> 8);
     out[24] = (uint8_t)(tap_ms & 0xFFU);
     out[25] = g_studio_cfg.combo_term_ms ? g_studio_cfg.combo_term_ms : STUDIO_DEFAULT_COMBO_MS;
     out[26] = studio_td_active_mask();
     out[27] = studio_combo_active_mask();
+    out[28] = (g_studio_cfg.fn_hint_enabled ? (1U << 0) : 0U) |
+              (g_bt_eco_active ? (1U << 1) : 0U) |
+              (g_fn_hint_active ? (1U << 2) : 0U) |
+              (g_studio_cfg.debounce_mode ? (1U << 3) : 0U);
 }
 
 static void qk61_studio_via_command(uint8_t *data, uint8_t length) {
@@ -781,6 +944,19 @@ static void qk61_studio_via_command(uint8_t *data, uint8_t length) {
                 value_data[7]                = (uint8_t)(c->output & 0xFFU);
                 return;
             }
+            case STUDIO_VAL_DEBOUNCE:
+                value_data[0] = g_studio_cfg.debounce_mode ? STUDIO_DEBOUNCE_SYM_DEFER : STUDIO_DEBOUNCE_ASYM_EAGER;
+                value_data[1] = g_studio_cfg.debounce_ms ? g_studio_cfg.debounce_ms : STUDIO_DEFAULT_DEB_MS;
+                return;
+            case STUDIO_VAL_FN_HINT:
+                value_data[0] = g_studio_cfg.fn_hint_enabled ? 1 : 0;
+                value_data[1] = g_fn_hint_active ? 1 : 0;
+                return;
+            case STUDIO_VAL_BT_ECO:
+                value_data[0] = g_studio_cfg.bt_eco_threshold;
+                value_data[1] = g_studio_cfg.bt_eco_action ? STUDIO_ECO_ACTION_OFF : STUDIO_ECO_ACTION_DIM;
+                value_data[2] = g_bt_eco_active ? 1 : 0;
+                return;
             case STUDIO_VAL_GET_ART_CHUNK: {
                 uint8_t start = value_data[0];
                 uint8_t count = value_data[1];
@@ -978,6 +1154,38 @@ static void qk61_studio_via_command(uint8_t *data, uint8_t length) {
                 return;
             }
 
+            case STUDIO_VAL_DEBOUNCE: {
+                uint8_t mode               = value_data[0] ? STUDIO_DEBOUNCE_SYM_DEFER : STUDIO_DEBOUNCE_ASYM_EAGER;
+                uint8_t ms                 = studio_clamp_debounce_ms(value_data[1] ? value_data[1] : STUDIO_DEFAULT_DEB_MS);
+                g_studio_cfg.debounce_mode = mode;
+                g_studio_cfg.debounce_ms   = ms;
+                studio_apply_debounce_cfg();
+                studio_flash_save();
+                value_data[0] = g_studio_cfg.debounce_mode;
+                value_data[1] = g_studio_cfg.debounce_ms;
+                return;
+            }
+
+            case STUDIO_VAL_FN_HINT: {
+                g_studio_cfg.fn_hint_enabled = value_data[0] ? 1 : 0;
+                studio_update_fn_hint_state();
+                studio_flash_save();
+                value_data[0] = g_studio_cfg.fn_hint_enabled;
+                value_data[1] = g_fn_hint_active ? 1 : 0;
+                return;
+            }
+
+            case STUDIO_VAL_BT_ECO: {
+                g_studio_cfg.bt_eco_threshold = studio_clamp_eco_threshold(value_data[0]);
+                g_studio_cfg.bt_eco_action    = value_data[1] ? STUDIO_ECO_ACTION_OFF : STUDIO_ECO_ACTION_DIM;
+                studio_update_bt_eco_state(true);
+                studio_flash_save();
+                value_data[0] = g_studio_cfg.bt_eco_threshold;
+                value_data[1] = g_studio_cfg.bt_eco_action;
+                value_data[2] = g_bt_eco_active ? 1 : 0;
+                return;
+            }
+
             case STUDIO_VAL_BOOTLOADER:
                 if (value_data[0] == 0xA5 && value_data[1] == 0x5A && value_data[2] == 0xC1 && value_data[3] == 0xD0) {
                     value_data[4]        = 0xAA;
@@ -1039,6 +1247,11 @@ void keyboard_post_init_user(void) {
 }
 
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (record->event.pressed && (keycode == RM_TOGG || keycode == RGB_RTOG) && g_fn_hint_temp_rgb) {
+        g_fn_hint_temp_rgb = false;
+        rgb_matrix_disable_noeeprom();
+    }
+
     if (studio_combo_process_record(keycode, record->event.pressed)) {
         return false;
     }
@@ -1105,17 +1318,145 @@ bool logo_led_override_user(uint8_t led_start, uint8_t led_count) {
         return false;
     }
 
-    uint8_t r = 0, g = 0, b = 0;
-    studio_get_snap_color(&r, &g, &b);
-
-    uint8_t sr = scale8(r, RGB_MATRIX_MAXIMUM_BRIGHTNESS);
-    uint8_t sg = scale8(g, RGB_MATRIX_MAXIMUM_BRIGHTNESS);
-    uint8_t sb = scale8(b, RGB_MATRIX_MAXIMUM_BRIGHTNESS);
+    uint8_t sr = 0, sg = 0, sb = 0;
+    studio_get_snap_logo_rgb(&sr, &sg, &sb);
 
     for (uint8_t i = 0; i < led_count; i++) {
         rgb_matrix_driver_set_color(led_start + i, sr, sg, sb);
     }
     return true;
+}
+
+static uint8_t studio_dim_channel(uint8_t v) {
+    if (v == 0) {
+        return 0;
+    }
+    uint8_t scaled = scale8(v, 64);
+    return scaled ? scaled : 1;
+}
+
+static bool studio_is_fn_f_key(uint16_t kc) {
+    return (kc >= KC_F1 && kc <= KC_F12) || (kc >= KC_F13 && kc <= KC_F24) ||
+           kc == KC_BRID || kc == KC_BRIU || kc == KC_MCTL || kc == KC_LPAD ||
+           kc == KC_MUTE || kc == KC_VOLU || kc == KC_VOLD ||
+           kc == KC_MNXT || kc == KC_MPRV || kc == KC_MSTP || kc == KC_MPLY;
+}
+
+static bool studio_is_fn_wireless_key(uint16_t kc, bool *is_active_channel) {
+    if (kc == MD_BLE1) {
+        *is_active_channel = (Keyboard_Info.Key_Mode == QMK_BLE_MODE && Keyboard_Info.Ble_Channel == QMK_BLE_CHANNEL_1);
+        return true;
+    }
+    if (kc == MD_BLE2) {
+        *is_active_channel = (Keyboard_Info.Key_Mode == QMK_BLE_MODE && Keyboard_Info.Ble_Channel == QMK_BLE_CHANNEL_2);
+        return true;
+    }
+    if (kc == MD_BLE3) {
+        *is_active_channel = (Keyboard_Info.Key_Mode == QMK_BLE_MODE && Keyboard_Info.Ble_Channel == QMK_BLE_CHANNEL_3);
+        return true;
+    }
+    if (kc == MD_24G) {
+        *is_active_channel = (Keyboard_Info.Key_Mode == QMK_2P4G_MODE);
+        return true;
+    }
+    if (kc == MD_USB) {
+        *is_active_channel = (Keyboard_Info.Key_Mode == QMK_USB_MODE);
+        return true;
+    }
+    return false;
+}
+
+static bool studio_is_fn_nav_key(uint16_t kc) {
+    switch (kc) {
+        case KC_UP:
+        case KC_DOWN:
+        case KC_LEFT:
+        case KC_RGHT:
+        case KC_HOME:
+        case KC_END:
+        case KC_PGUP:
+        case KC_PGDN:
+        case KC_INS:
+        case KC_DEL:
+        case KC_PSCR:
+        case KC_SCRL:
+        case KC_PAUS:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static void studio_render_fn_hint(uint8_t hint_layer, uint8_t led_min, uint8_t led_max) {
+    const uint8_t base_layer = (hint_layer == _MAC_ADJUST) ? _MAC : _WIN;
+    const uint8_t hint_cap   = (RGB_MATRIX_MAXIMUM_BRIGHTNESS < 185) ? RGB_MATRIX_MAXIMUM_BRIGHTNESS : 185;
+
+    for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
+        for (uint8_t col = 0; col < MATRIX_COLS; col++) {
+            uint8_t led = g_led_config.matrix_co[row][col];
+            if (led == NO_LED || led >= STUDIO_ART_LEDS || led < led_min || led >= led_max) {
+                continue;
+            }
+
+            keypos_t pos     = {.col = col, .row = row};
+            uint16_t kc      = keymap_key_to_keycode(hint_layer, pos);
+            uint16_t base_kc = keymap_key_to_keycode(base_layer, pos);
+
+            if (kc == KC_TRNS || kc == KC_NO || kc == base_kc) {
+                rgb_matrix_set_color(led, 0, 0, 0);
+                continue;
+            }
+
+            uint8_t r = 130, g = 145, b = 225;
+            uint8_t scale = hint_cap;
+            bool    active_wireless = false;
+
+            if (kc == ST_SNAP) {
+                if (g_snap_tap_enabled) {
+                    studio_get_snap_color(&r, &g, &b);
+                    scale = RGB_MATRIX_MAXIMUM_BRIGHTNESS;
+                } else {
+                    r = 120;
+                    g = 24;
+                    b = 18;
+                }
+            } else if (studio_is_fn_wireless_key(kc, &active_wireless)) {
+                if (active_wireless) {
+                    r = 95;
+                    g = 215;
+                    b = 255;
+                } else {
+                    r = 26;
+                    g = 108;
+                    b = 255;
+                }
+            } else if (studio_is_fn_f_key(kc)) {
+                r = 175;
+                g = 212;
+                b = 255;
+            } else if (studio_is_fn_nav_key(kc)) {
+                r = 75;
+                g = 205;
+                b = 165;
+            } else if (kc == EE_CLR) {
+                r = 225;
+                g = 90;
+                b = 45;
+            } else if (kc == QK_BAT) {
+                r = 60;
+                g = 205;
+                b = 120;
+            }
+
+            rgb_matrix_set_color(led, scale8(r, scale), scale8(g, scale), scale8(b, scale));
+        }
+    }
+
+#if LOGO_LED_ENABLE
+    if (led_max >= RGB_MATRIX_LED_COUNT) {
+        Logo_Led_Update();
+    }
+#endif
 }
 
 void housekeeping_task_user(void) {
@@ -1158,9 +1499,32 @@ void housekeeping_task_user(void) {
     } else {
         studio_wake_rgb_if_sleeping();
     }
+
+    studio_update_bt_eco_state(false);
+    studio_update_fn_hint_state();
+
+#if LOGO_LED_ENABLE
+    if (g_snap_tap_enabled && (!rgb_matrix_is_enabled() || g_bt_eco_active || g_fn_hint_active)) {
+        uint8_t sr = 0, sg = 0, sb = 0;
+        studio_get_snap_logo_rgb(&sr, &sg, &sb);
+        if (rgb_matrix_ws2812_array[LED_LOGO_INDEX].r != sr ||
+            rgb_matrix_ws2812_array[LED_LOGO_INDEX].g != sg ||
+            rgb_matrix_ws2812_array[LED_LOGO_INDEX].b != sb) {
+            snap_refresh_logo_leds();
+        }
+    }
+#endif
 }
 
 bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
+    if (g_fn_hint_active && !g_signalrgb_stream_active) {
+        uint8_t hint_layer = studio_get_fn_hint_layer();
+        if (hint_layer != 0) {
+            studio_render_fn_hint(hint_layer, led_min, led_max);
+            return false;
+        }
+    }
+
     if ((g_studio_cfg.flags & STUDIO_FLAG_ART_ENABLED) && !g_signalrgb_stream_active && !g_studio_idle_sleeping &&
         rgb_matrix_is_enabled() && rgb_matrix_get_mode() == RGB_MATRIX_SIGNALRGB) {
         for (uint8_t i = led_min; i < led_max; i++) {
@@ -1171,6 +1535,28 @@ bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
                     scale8(g_studio_cfg.art[i][1], RGB_MATRIX_MAXIMUM_BRIGHTNESS),
                     scale8(g_studio_cfg.art[i][2], RGB_MATRIX_MAXIMUM_BRIGHTNESS));
             }
+        }
+    }
+
+    if (g_bt_eco_active && !g_signalrgb_stream_active && !g_studio_idle_sleeping && rgb_matrix_is_enabled()) {
+        if (g_studio_cfg.bt_eco_action == STUDIO_ECO_ACTION_OFF) {
+            for (uint8_t i = led_min; i < led_max && i < STUDIO_ART_LEDS; i++) {
+                rgb_matrix_set_color(i, 0, 0, 0);
+            }
+#if LOGO_LED_ENABLE
+            if (led_max >= RGB_MATRIX_LED_COUNT) {
+                Logo_Led_Update();
+            }
+#endif
+            return false;
+        }
+
+        for (uint8_t i = led_min; i < led_max && i < STUDIO_ART_LEDS; i++) {
+            rgb_matrix_set_color(
+                i,
+                studio_dim_channel(rgb_matrix_ws2812_array[i].r),
+                studio_dim_channel(rgb_matrix_ws2812_array[i].g),
+                studio_dim_channel(rgb_matrix_ws2812_array[i].b));
         }
     }
     return true;
