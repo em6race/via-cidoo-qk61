@@ -1,9 +1,11 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {getSelectedDefinition} from 'src/store/definitionsSlice';
-import {getLoadProgress} from 'src/store/keymapSlice';
 import {activateOfflineStudio} from 'src/store/devicesThunks';
-import {getIsOfflineDeviceSelected} from 'src/store/devicesSlice';
+import {
+  getIsOfflineDeviceSelected,
+  getSelectedDevicePath,
+} from 'src/store/devicesSlice';
 import {
   getSelectedStudioTelemetry,
   loadStudioBehaviorsFromDevice,
@@ -24,7 +26,7 @@ import type {StudioMode, UtilityDrawer} from './StudioTypes';
 export const StudioShell: React.FC = () => {
   const dispatch = useAppDispatch();
   const definition = useAppSelector(getSelectedDefinition);
-  const loadProgress = useAppSelector(getLoadProgress);
+  const selectedDevicePath = useAppSelector(getSelectedDevicePath);
   const isOffline = useAppSelector(getIsOfflineDeviceSelected);
   const telemetry = useAppSelector(getSelectedStudioTelemetry);
 
@@ -34,12 +36,12 @@ export const StudioShell: React.FC = () => {
   const [lastKeyIdx, setLastKeyIdx] = useState<number | null>(null);
   const [testResetSignal, setTestResetSignal] = useState(0);
 
-  // Immediately hydrate Offline Draft if no live device loaded yet so 61-key canvas renders instantly
+  // Only hydrate Offline Draft when NO device (neither live USB nor offline) is selected
   useEffect(() => {
-    if (!definition || loadProgress !== 1) {
+    if (!selectedDevicePath) {
       dispatch(activateOfflineStudio());
     }
-  }, [definition, loadProgress, dispatch]);
+  }, [selectedDevicePath, dispatch]);
 
   // Hydrate v3 timing / TD / combo slots once connected device telemetry reports v3
   useEffect(() => {

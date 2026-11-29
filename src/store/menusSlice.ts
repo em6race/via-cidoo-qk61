@@ -800,7 +800,8 @@ export const updateV3MenuData =
   async (dispatch, getState) => {
     const state = getState();
     const definition = getSelectedDefinition(state);
-    const api = getSelectedKeyboardAPI(state) as KeyboardAPI;
+    const api =
+      getSelectedKeyboardAPI(state) ?? new KeyboardAPI(connectedDevice.path);
 
     if (!isVIADefinitionV3(definition)) {
       throw new Error('V3 menus are only compatible with V3 VIA definitions.');

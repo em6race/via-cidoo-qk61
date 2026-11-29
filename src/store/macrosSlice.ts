@@ -73,7 +73,9 @@ export const loadMacros =
     } else {
       try {
         const state = getState();
-        const api = getSelectedKeyboardAPI(state) as KeyboardAPI;
+        const api =
+          getSelectedKeyboardAPI(state) ??
+          new KeyboardAPI(connectedDevice.path);
         const keycodesVersion = getSelectedKeycodesVersion(state);
         const macroApi = getMacroAPI(protocol, keycodesVersion, api);
         if (macroApi) {

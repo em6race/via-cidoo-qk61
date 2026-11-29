@@ -21,6 +21,7 @@ type InputReportHandler = (message: Uint8Array) => boolean;
 const inputReportHandlers: {
   [path: string]: InputReportHandler[];
 } = {};
+const attachedDevices = new WeakSet<HIDDevice>();
 const filterHIDDevices = (devices: HIDDevice[]) =>
   devices.filter(
     (device) =>
@@ -90,13 +91,11 @@ const ExtendedHID = {
   },
   devices: async (requestAuthorize = false) => {
     let devices = await ExtendedHID.getFilteredDevices();
-    // TODO: This is a hack to avoid spamming the requestDevices popup
     if (devices.length === 0 || requestAuthorize) {
       try {
         await ExtendedHID.requestDevice();
-      } catch (e) {
-        // The request seems to fail when the last authorized device is disconnected.
-        return [];
+      } catch {
+        // Keep existing authorized devices when user cancels or dialog unavailable
       }
       devices = await ExtendedHID.getFilteredDevices();
     }
@@ -110,11 +109,9 @@ const ExtendedHID = {
     productName: string = '';
     path: string = '';
     openPromise: Promise<void> = Promise.resolve();
+    private openingPromise: Promise<void> | null = null;
     constructor(path: string) {
       this._hidDevice = ExtendedHID._cache[path];
-      // TODO: seperate open attempt from constructor as it's async
-      // Attempt to connect to the device
-
       if (this._hidDevice) {
         this.vendorId = this._hidDevice.vendorId;
         this.productId = this._hidDevice.productId;
@@ -124,24 +121,44 @@ const ExtendedHID = {
         globalBuffer[this.path] = globalBuffer[this.path] || [];
         eventWaitBuffer[this.path] = eventWaitBuffer[this.path] || [];
         inputReportHandlers[this.path] = inputReportHandlers[this.path] || [];
+        this.setupListeners();
         if (!this._hidDevice._device.opened) {
-          this.open();
+          void this.open().catch(() => {});
         }
       } else {
         throw new Error('Missing hid device in cache');
       }
     }
     async open() {
-      if (this._hidDevice && !this._hidDevice._device.opened) {
-        this.openPromise = this._hidDevice._device.open();
-        this.setupListeners();
-        await this.openPromise;
+      if (!this._hidDevice) {
+        return;
       }
-      return Promise.resolve();
+      this.setupListeners();
+      if (this._hidDevice._device.opened) {
+        return;
+      }
+      if (this.openingPromise) {
+        return this.openingPromise;
+      }
+      const p = this._hidDevice._device
+        .open()
+        .catch((err) => {
+          if (this._hidDevice && !this._hidDevice._device.opened) {
+            throw err;
+          }
+        })
+        .finally(() => {
+          if (this.openingPromise === p) {
+            this.openingPromise = null;
+          }
+        });
+      this.openingPromise = p;
+      this.openPromise = p.catch(() => {});
+      return p;
     }
-    // Should we unsubscribe at some point of time
     setupListeners() {
-      if (this._hidDevice) {
+      if (this._hidDevice && !attachedDevices.has(this._hidDevice._device)) {
+        attachedDevices.add(this._hidDevice._device);
         this._hidDevice._device.addEventListener('inputreport', (e) => {
           const message = new Uint8Array(e.data.buffer);
           const wasHandled = inputReportHandlers[this.path].some((handler) =>
@@ -205,7 +222,9 @@ const ExtendedHID = {
     }
 
     async write(arr: number[]) {
-      await this.openPromise;
+      if (this.openingPromise) {
+        await this.openingPromise;
+      }
       if (this._hidDevice && !this._hidDevice._device.opened) {
         await this.open();
       }

@@ -271,13 +271,17 @@ export const loadKeymapFromDevice =
   (connectedDevice: ConnectedDevice): AppThunk =>
   async (dispatch, getState) => {
     const state = getState();
-
-    if (getLoadProgress(state) === 1) {
+    const {path, vendorProductId, requiredDefinitionVersion} = connectedDevice;
+    const loadedLayers = state.keymap.rawDeviceMap[path];
+    if (
+      loadedLayers &&
+      loadedLayers.length > 0 &&
+      loadedLayers.every((layer) => layer.isLoaded)
+    ) {
       return;
     }
 
-    const {path, vendorProductId, requiredDefinitionVersion} = connectedDevice;
-    const api = getSelectedKeyboardAPI(state) as KeyboardAPI;
+    const api = getSelectedKeyboardAPI(state) ?? new KeyboardAPI(path);
 
     const numberOfLayers = await api.getLayerCount();
     dispatch(setNumberOfLayers(numberOfLayers));

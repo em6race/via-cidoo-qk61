@@ -315,7 +315,13 @@ export class KeyboardAPI {
 
   async getProtocolVersion() {
     try {
-      const [, hi, lo] = await this.hidCommand(APICommand.GET_PROTOCOL_VERSION);
+      const res = await Promise.race([
+        this.hidCommand(APICommand.GET_PROTOCOL_VERSION, [], 'GET_PROTOCOL_VERSION', false),
+        new Promise<never>((_, rej) =>
+          setTimeout(() => rej(new Error('Protocol probe timeout')), 1500),
+        ),
+      ]);
+      const [, hi, lo] = res;
       return shiftTo16Bit([hi, lo]);
     } catch (e) {
       return -1;

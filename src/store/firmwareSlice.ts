@@ -114,8 +114,8 @@ export const loadFirmwareVersion =
   (connectedDevice: ConnectedDevice): AppThunk =>
   async (dispatch, getState) => {
     const state = getState();
-    const api = getSelectedKeyboardAPI(state) as KeyboardAPI;
     const {path} = connectedDevice;
+    const api = getSelectedKeyboardAPI(state) ?? new KeyboardAPI(path);
 
     try {
       const result = await api.getKeyboardValue(

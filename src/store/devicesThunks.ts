@@ -228,6 +228,7 @@ const selectConnectedDevice =
         );
         console.log('Hard resetting device store:', e);
         dispatch(clearAllDevices());
+        dispatch(activateOfflineStudio());
       }
     }
   };
@@ -249,6 +250,9 @@ export const reloadConnectedDevices =
       supportedIds,
       forceRequest,
     );
+    if (forceRequest) {
+      dispatch(setForceAuthorize(false));
+    }
 
     const protocolVersions = await Promise.all(
       recognisedDevices.map((device) =>
@@ -359,6 +363,9 @@ export const reloadConnectedDevices =
     validDevicesArr.forEach(([path, d]) => {
       console.info('Setting connected device:', d.protocol, path, d);
     });
+    if (validDevicesArr.length > 0) {
+      dispatch(updateInvalidProtocolDevices({}));
+    }
     dispatch(updateConnectedDevices(mergedDevices));
 
     // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
@@ -372,8 +379,11 @@ export const reloadConnectedDevices =
       const firstConnectedDevice = validDevicesArr[0][1];
 
       dispatch(selectConnectedDevice(firstConnectedDevice));
-    } else if (validDevicesArr.length === 0 && !keepOffline) {
-      dispatch(setForceAuthorize(true));
+    } else if (
+      validDevicesArr.length === 0 &&
+      (!selectedDevicePath || !isOfflineDevicePath(selectedDevicePath))
+    ) {
+      dispatch(activateOfflineStudio());
     }
     return validDevicesArr.length;
   };
