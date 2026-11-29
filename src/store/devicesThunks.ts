@@ -236,7 +236,8 @@ const selectConnectedDevice =
 // This scans for potentially compatible devices, filter out the ones that have the correct protocol
 // and then optionally will select the first one if the current selection is non-existent
 export const reloadConnectedDevices =
-  (): AppThunk => async (dispatch, getState) => {
+  (switchFromOffline = false): AppThunk<Promise<number>> =>
+  async (dispatch, getState) => {
     const state = getState();
     const selectedDevicePath = getSelectedDevicePath(state);
     const forceRequest = getForceAuthorize(state);
@@ -364,7 +365,9 @@ export const reloadConnectedDevices =
     // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
     // If we haven't chosen a selected device yet and there is a valid device, try that
     if (
-      (!selectedDevicePath || !mergedDevices[selectedDevicePath]) &&
+      (!selectedDevicePath ||
+        !mergedDevices[selectedDevicePath] ||
+        (switchFromOffline && isOfflineDevicePath(selectedDevicePath))) &&
       validDevicesArr.length > 0
     ) {
       const firstConnectedDevice = validDevicesArr[0][1];
@@ -374,6 +377,7 @@ export const reloadConnectedDevices =
       dispatch(setForceAuthorize(true));
       await dispatch(activateOfflineStudio());
     }
+    return validDevicesArr.length;
   };
 
 export const loadSupportedIds = (): AppThunk => async (dispatch) => {

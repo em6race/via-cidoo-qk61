@@ -151,14 +151,14 @@ export const ConfigureStageBar = () => {
     setBusy(true);
     try {
       if (realDevices.length === 0) {
-        await dispatch(reloadConnectedDevices());
-        showNotice('Select your USB keyboard to sync');
+        const count = await dispatch(reloadConnectedDevices(true));
+        showNotice(count > 0 ? 'USB connected!' : 'No USB device selected');
         return;
       }
       const ok = await dispatch(syncOfflineDraftToUsbDevice());
-      if (ok) {
-        showNotice('Synced to USB!');
-      }
+      showNotice(ok ? 'Synced to USB!' : 'Sync failed');
+    } catch {
+      showNotice('USB sync failed');
     } finally {
       setBusy(false);
     }

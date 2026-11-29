@@ -527,7 +527,7 @@ export const FirmwarePane: React.FC = () => {
               {!isQk61Connected && (
                 <PrimaryBtn
                   type="button"
-                  onClick={() => dispatch(reloadConnectedDevices())}
+                  onClick={() => dispatch(reloadConnectedDevices(true))}
                 >
                   <FontAwesomeIcon icon={faPlug} />
                   {uk ? 'Підключити клавіатуру (USB / 2.4G)' : 'Authorize QK61 V2 (USB / 2.4G)'}

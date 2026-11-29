@@ -893,12 +893,18 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
               <SliderLabel>
                 <span>Brightness</span>
                 <small>
-                  {Math.round((blBrightness / 160) * 100)}% ({blBrightness}/160)
+                  {Math.min(
+                    100,
+                    Math.round(
+                      (blBrightness / (blBrightness > 160 ? 255 : 160)) * 100,
+                    ),
+                  )}
+                  % ({blBrightness}/{blBrightness > 160 ? 255 : 160})
                 </small>
               </SliderLabel>
               <AccentRange
                 min={0}
-                max={160}
+                max={blBrightness > 160 ? 255 : 160}
                 value={blBrightness}
                 onChange={setBacklightBrightness}
               />
@@ -1081,12 +1087,18 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
               <SliderLabel>
                 <span>Logo Brightness</span>
                 <small>
-                  {Math.round((lgBrightness / 160) * 100)}% ({lgBrightness}/160)
+                  {Math.min(
+                    100,
+                    Math.round(
+                      (lgBrightness / (lgBrightness > 160 ? 255 : 160)) * 100,
+                    ),
+                  )}
+                  % ({lgBrightness}/{lgBrightness > 160 ? 255 : 160})
                 </small>
               </SliderLabel>
               <AccentRange
                 min={0}
-                max={160}
+                max={lgBrightness > 160 ? 255 : 160}
                 value={lgBrightness}
                 onChange={(val) =>
                   dispatch(

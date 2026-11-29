@@ -93,6 +93,7 @@ const LogoLedStrip = styled.div<{
   $rgb: string;
   $alpha: number;
   $rainbow: boolean;
+  $breathing: boolean;
 }>`
   position: absolute;
   left: 50%;
@@ -115,6 +116,14 @@ const LogoLedStrip = styled.div<{
       0.85 * p.$alpha
     ).toFixed(2)})`};
   transition: background 180ms ease, box-shadow 180ms ease;
+  ${(p) =>
+    p.$breathing &&
+    css`
+      animation: ${plateBreath} 3.4s ease-in-out infinite;
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    `}
 `;
 
 export const CaseInsideBorder = 10;
@@ -166,8 +175,9 @@ export const Case = React.memo(
         hue: Number(blColor[0] ?? 0),
         sat: Number(blColor[1] ?? 0),
       });
+      const blMax = blBrightness > 160 ? 255 : 160;
       const blAlpha =
-        blEffect > 0 ? Math.max(0, Math.min(1, blBrightness / 160)) : 0;
+        blEffect > 0 ? Math.max(0, Math.min(1, blBrightness / blMax)) : 0;
 
       const lgEffect = Number(
         selectedCustomMenuData.id_qmk_rgblight_effect?.[0] ?? 0,
@@ -180,9 +190,10 @@ export const Case = React.memo(
         hue: Number(lgColor[0] ?? 0),
         sat: Number(lgColor[1] ?? 0),
       });
+      const lgMax = lgBrightness > 160 ? 255 : 160;
       const lgAlpha =
         lgEffect > 0 && lgEffect !== 6
-          ? Math.max(0, Math.min(1, lgBrightness / 160))
+          ? Math.max(0, Math.min(1, lgBrightness / lgMax))
           : 0;
 
       return {
@@ -192,7 +203,8 @@ export const Case = React.memo(
         blBreathing: BREATHING_PREVIEW_EFFECTS.has(blEffect),
         lgRgb: `${lgR}, ${lgG}, ${lgB}`,
         lgAlpha,
-        lgRainbow: lgEffect === 4,
+        lgRainbow: lgEffect === 1 || lgEffect === 3,
+        lgBreathing: lgEffect === 4,
       };
     }, [
       props.showRgbPreview,
@@ -243,6 +255,7 @@ export const Case = React.memo(
             $rgb={rgbPreview.lgRgb}
             $alpha={rgbPreview.lgAlpha}
             $rainbow={rgbPreview.lgRainbow}
+            $breathing={rgbPreview.lgBreathing}
           />
         )}
       </CaseGroup>
