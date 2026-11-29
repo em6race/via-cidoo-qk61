@@ -157,8 +157,13 @@ export const ConfigureStageBar = () => {
       }
       const ok = await dispatch(syncOfflineDraftToUsbDevice());
       showNotice(ok ? 'Synced to USB!' : 'Sync failed');
-    } catch {
-      showNotice('USB sync failed');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      showNotice(
+        msg.toLowerCase().includes('macro')
+          ? 'Macros exceed 338B EEPROM'
+          : 'USB sync failed',
+      );
     } finally {
       setBusy(false);
     }
@@ -191,7 +196,7 @@ export const ConfigureStageBar = () => {
         ast: fresh.macros.map((m) =>
           optimizedSequenceToRawSequence(expressionToSequence(m)),
         ),
-        macroBufferSize: 1024,
+        macroBufferSize: 338,
         macroCount: fresh.macros.length,
       }),
     );

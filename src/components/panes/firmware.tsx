@@ -17,11 +17,17 @@ import {useLocation} from 'wouter';
 import {Pane} from './pane';
 import {SpanOverflowCell} from './grid';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
-import {getSelectedConnectedDevice} from 'src/store/devicesSlice';
+import {getSelectedConnectedDevice, getSelectedKeyboardAPI} from 'src/store/devicesSlice';
 import {
   activateOfflineStudio,
   reloadConnectedDevices,
+  selectConnectedDeviceByPath,
 } from 'src/store/devicesThunks';
+import {getMacroBufferSize} from 'src/store/macrosSlice';
+import {
+  getSelectedCustomRgbSupport,
+  probeCustomRgbCapability,
+} from 'src/store/menusSlice';
 import {
   getSelectedFirmwareVersion,
   getSelectedKeycodesVersion,
@@ -410,8 +416,11 @@ export const FirmwarePane: React.FC = () => {
   const dispatch = useAppDispatch();
   const [, navigate] = useLocation();
   const selectedDevice = useAppSelector(getSelectedConnectedDevice);
+  const api = useAppSelector(getSelectedKeyboardAPI);
   const firmwareVersion = useAppSelector(getSelectedFirmwareVersion);
   const keycodesVersion = useAppSelector(getSelectedKeycodesVersion);
+  const macroBufferSize = useAppSelector(getMacroBufferSize);
+  const customRgbSupport = useAppSelector(getSelectedCustomRgbSupport);
 
   const [lang, setLang] = useState<Lang>('uk');
   const [categoryFilter, setCategoryFilter] = useState<
@@ -419,6 +428,8 @@ export const FirmwarePane: React.FC = () => {
   >('all');
   const [showJson, setShowJson] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
+  const [confirmEepromReset, setConfirmEepromReset] = useState(false);
+  const [eepromStatus, setEepromStatus] = useState<string | null>(null);
 
   const isOffline = isOfflineDevicePath(selectedDevice?.path);
   const isQk61Connected =
@@ -466,6 +477,31 @@ export const FirmwarePane: React.FC = () => {
       dispatch(activateOfflineStudio());
     }
     navigate('/');
+  };
+
+  const handleSafeEepromReset = async () => {
+    if (!selectedDevice || !api || isOffline) return;
+    if (!confirmEepromReset) {
+      setConfirmEepromReset(true);
+      setTimeout(() => setConfirmEepromReset(false), 5000);
+      return;
+    }
+    setConfirmEepromReset(false);
+    try {
+      await api.resetEEPROM();
+      await dispatch(selectConnectedDeviceByPath(selectedDevice.path));
+      setEepromStatus(
+        lang === 'uk'
+          ? 'EEPROM скинуто до заводської розкладки й перечитано з клавіатури.'
+          : 'EEPROM reset to defaults and reloaded from keyboard.',
+      );
+    } catch {
+      setEepromStatus(
+        lang === 'uk'
+          ? 'Не вдалося виконати скидання EEPROM через USB HID.'
+          : 'Failed to reset keyboard EEPROM over USB HID.',
+      );
+    }
   };
 
   const uk = lang === 'uk';
@@ -631,10 +667,14 @@ export const FirmwarePane: React.FC = () => {
                       firmwareVersion !== undefined
                         ? formatNumberAsHex(firmwareVersion, 8)
                         : '—'
-                    } · ${uk ? 'Keycodes:' : 'Keycodes:'} ${
-                      keycodesVersion !== undefined
-                        ? formatKeycodesVersion(keycodesVersion)
-                        : '—'
+                    } · ${uk ? 'Macros:' : 'Macros:'} ${macroBufferSize || '—'} B · ${
+                      uk ? 'Per-Key RGB:' : 'Per-Key RGB:'
+                    } ${
+                      customRgbSupport?.supported
+                        ? `Custom QMK (${customRgbSupport.totalLeds} LEDs)`
+                        : uk
+                          ? 'Сток (тільки Ch2/3)'
+                          : 'Stock (Ch2/3 only)'
                     }`
                   : uk
                     ? 'Bluetooth не передає протокол VIA'
@@ -642,6 +682,51 @@ export const FirmwarePane: React.FC = () => {
               </StatMeta>
             </StatCard>
           </StatsGrid>
+
+          {isQk61Connected && (
+            <SectionCard>
+              <SectionHeader>
+                <SectionTitle>
+                  <FontAwesomeIcon icon={faMicrochip} />
+                  {uk
+                    ? 'Діагностика й безпечні дії по USB'
+                    : 'Live USB Diagnostics & Safe Controls'}
+                </SectionTitle>
+              </SectionHeader>
+              <ActionRow>
+                <SecondaryBtn
+                  type="button"
+                  onClick={() => dispatch(probeCustomRgbCapability())}
+                >
+                  <FontAwesomeIcon icon={faCode} />
+                  {uk
+                    ? 'Перевірити підтримку поклавішного RGB'
+                    : 'Probe Per-Key RGB Protocol'}
+                </SecondaryBtn>
+                <SecondaryBtn type="button" onClick={handleSafeEepromReset}>
+                  <FontAwesomeIcon icon={faRotateLeft} />
+                  {confirmEepromReset
+                    ? uk
+                      ? 'Підтвердити скидання розкладки/RGB (EEPROM)?'
+                      : 'Confirm Keyboard EEPROM Reset?'
+                    : uk
+                      ? 'Скинути налаштування клавіатури (EEPROM)'
+                      : 'Reset Keyboard EEPROM'}
+                </SecondaryBtn>
+              </ActionRow>
+              {eepromStatus && (
+                <WarningNote>
+                  <FontAwesomeIcon icon={faCheck} />
+                  <div>{eepromStatus}</div>
+                </WarningNote>
+              )}
+              <KeyDesc>
+                {uk
+                  ? 'Скидання EEPROM (команда 0x0A) безпечно повертає шари, макроси та кольори до заводських без зміни мікропрограми контролера.'
+                  : 'EEPROM reset (VIA 0x0A) safely restores default layers, macros, and lighting without touching the microcontroller bootloader or firmware.'}
+              </KeyDesc>
+            </SectionCard>
+          )}
 
           <SectionCard>
             <SectionHeader>
@@ -711,8 +796,8 @@ export const FirmwarePane: React.FC = () => {
               />
               <div>
                 {uk
-                  ? 'Порада: Для повного скидання розкладки та RGB-налаштувань затисніть FN + Пробіл на 3 секунди або призначте спецклавішу U_EE_CLR у вкладці Custom. Прошивка через DFU потрібна лише при оновленні самої мікропрограми від CIDOO — для зміни клавіш і макросів використовуйте вкладку Configure.'
-                  : 'Tip: To factory-reset keymaps and lighting, hold FN + Space for 3 seconds or trigger U_EE_CLR from Custom keycodes. DFU flashing is only needed when updating raw QMK firmware binaries from CIDOO — use the Configure tab for all normal remapping and macros.'}
+                  ? 'Порада: Для поклавішного малювання («Сердечко» / SignalRGB у вкладці Lighting) потрібна відкрита QMK-прошивка (наприклад, SRGBmods/EpomakerQMK для keyboards/cidoo/qk61/v2, MCU ES32FS026). Перед будь-якою перепрошивкою обов’язково майте під рукою офіційний заводський відкат (CIDOO QK61 V2 CSF718 V0102 з порталу MechLands / CIDOO) і перевіряйте завантажувач у дротовому режимі (утримання Esc при підключенні USB).'
+                  : 'Tip: Hardware per-key RGB streaming (Heart / SignalRGB presets in Lighting Studio) requires custom open-source QMK firmware (such as SRGBmods/EpomakerQMK keyboards/cidoo/qk61/v2 for ES32FS026). Always keep the official factory restore binary (CIDOO QK61 V2 CSF718 V0102 from MechLands / CIDOO) before flashing custom firmware.'}
               </div>
             </WarningNote>
           </SectionCard>

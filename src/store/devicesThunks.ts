@@ -15,7 +15,12 @@ import {
 } from './definitionsSlice';
 import {loadKeymapFromDevice, getSelectedRawLayers, saveKeymapSuccess, saveRawKeymapToDevice, setNumberOfLayers} from './keymapSlice';
 import {getExpressions, loadMacros, loadMacrosSuccess, saveMacros} from './macrosSlice';
-import {getCustomCommands, getSelectedCustomMenuData, updateSelectedCustomMenuData, updateV3MenuData} from './menusSlice';
+import {
+  applyCustomMenuMap,
+  getSelectedCustomMenuData,
+  updateSelectedCustomMenuData,
+  updateV3MenuData,
+} from './menusSlice';
 import {
   clearAllDevices,
   getConnectedDevices,
@@ -87,7 +92,7 @@ export const activateOfflineStudio = (): AppThunk => async (dispatch, getState) 
   dispatch(
     loadMacrosSuccess({
       ast,
-      macroBufferSize: 1024,
+      macroBufferSize: 338,
       macroCount: draft.macros.length,
     }),
   );
@@ -137,19 +142,7 @@ export const syncOfflineDraftToUsbDevice =
     await dispatch(loadKeycodesVersion(targetDevice));
     await dispatch(saveRawKeymapToDevice(draft.layers, targetDevice, true));
     await dispatch(saveMacros(targetDevice, draft.macros));
-
-    const commands = getCustomCommands(getState()) as Record<string, number[]>;
-    const api = new KeyboardAPI(targetDevice.path);
-    const channels = new Set<number>();
-    for (const [key, val] of Object.entries(draft.menuData)) {
-      const cmd = commands[key];
-      if (!cmd || !Array.isArray(val)) continue;
-      channels.add(cmd[0]);
-      await api.setCustomMenuValue(...cmd, ...val);
-    }
-    for (const channel of channels) {
-      await api.commitCustomMenu(channel);
-    }
+    await dispatch(applyCustomMenuMap(draft.menuData));
 
     await dispatch(updateV3MenuData(targetDevice));
     await dispatch(loadDefinitionName(targetDevice));

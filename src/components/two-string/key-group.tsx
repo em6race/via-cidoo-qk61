@@ -6,7 +6,6 @@ import {getExpressions} from 'src/store/macrosSlice';
 import {getHostKeyboardLayout, getSelectedTheme} from 'src/store/settingsSlice';
 import {keymapExtras} from 'src/utils/keymap-extras';
 import {KeyGroupProps, KeysKeys} from 'src/types/keyboard-rendering';
-import {getRGB} from 'src/utils/color-math';
 import {
   calculateKeyboardFrameDimensions,
   CSSVarObject,
@@ -14,11 +13,11 @@ import {
 } from 'src/utils/keyboard-rendering';
 import {useSkipFontCheck} from 'src/utils/use-skip-font-check';
 import styled from 'styled-components';
-import {Color} from 'three';
 import {
   getKeycapSharedProps,
   getKeysKeys,
   getLabels,
+  keyColorsToPalette,
 } from '../n-links/key-group';
 import {CaseInsideBorder} from './case';
 import {Keycap} from './unit-key/keycap';
@@ -34,17 +33,6 @@ const getPosition = (x: number, y: number): [number, number, number] => [
   y - CSSVarObject.keyHeight / 2,
   0,
 ];
-const getRGBArray = (keyColors: number[][]) => {
-  return keyColors.map(([hue, sat]) => {
-    const rgbStr = getRGB({
-      hue: Math.round((255 * hue) / 360),
-      sat: Math.round(255 * sat),
-    });
-    const srgbStr = `#${new Color(rgbStr).getHexString()}`;
-    const keyColor = {c: srgbStr, t: srgbStr};
-    return keyColor;
-  });
-};
 
 export const KeyGroup: React.FC<KeyGroupProps<React.MouseEvent>> = (props) => {
   const dispatch = useAppDispatch();
@@ -53,7 +41,7 @@ export const KeyGroup: React.FC<KeyGroupProps<React.MouseEvent>> = (props) => {
   const macroExpressions = useAppSelector(getExpressions);
   const skipFontCheck = useSkipFontCheck();
   const keyColorPalette = props.keyColors
-    ? getRGBArray(props.keyColors)
+    ? keyColorsToPalette(props.keyColors, false)
     : selectedTheme;
   const {basicKeyToByte, byteToKey} = useAppSelector(getBasicKeyToByte);
   const hostKeyboardLayout = useAppSelector(getHostKeyboardLayout);

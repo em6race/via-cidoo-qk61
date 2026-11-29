@@ -35,18 +35,29 @@ import {
 } from './devicesSlice';
 import type {AppThunk, RootState} from './index';
 import {getSelectedFirmwareVersion} from './firmwareSlice';
+import {getPerKeyPattern} from './settingsSlice';
 import {isOfflineDevicePath, saveOfflineDraft} from 'src/utils/offline-studio';
 import type {LightingScene} from 'src/utils/studio-metadata';
+import type {RgbTuple} from 'src/utils/qk61-led-map';
 
 type CustomMenuData = {
   [commandName: string]: number[] | number[][];
 };
 type CustomMenuDataMap = {[devicePath: string]: CustomMenuData};
 
+type CustomRgbSupport = {
+  checked: boolean;
+  supported: boolean;
+  totalLeds: number;
+};
+
 type MenusState = {
   customMenuDataMap: CustomMenuDataMap;
   commonMenusMap: CommonMenusMap;
   showKeyPainter: boolean;
+  perKeyBrushColor: RgbTuple;
+  perKeyStreamActive: boolean;
+  customRgbSupportMap: Record<string, CustomRgbSupport>;
 };
 
 type PendingCustomMenuSync = {
@@ -61,6 +72,9 @@ const initialState: MenusState = {
   customMenuDataMap: {},
   commonMenusMap: {},
   showKeyPainter: false,
+  perKeyBrushColor: [255, 38, 118],
+  perKeyStreamActive: false,
+  customRgbSupportMap: {},
 };
 
 const menusSlice = createSlice({
@@ -69,6 +83,19 @@ const menusSlice = createSlice({
   reducers: {
     updateShowKeyPainter: (state, action: PayloadAction<boolean>) => {
       state.showKeyPainter = action.payload;
+    },
+    setPerKeyBrushColor: (state, action: PayloadAction<RgbTuple>) => {
+      state.perKeyBrushColor = [...action.payload] as RgbTuple;
+    },
+    setPerKeyStreamActive: (state, action: PayloadAction<boolean>) => {
+      state.perKeyStreamActive = action.payload;
+    },
+    setCustomRgbSupport: (
+      state,
+      action: PayloadAction<{devicePath: string} & CustomRgbSupport>,
+    ) => {
+      const {devicePath, ...info} = action.payload;
+      state.customRgbSupportMap[devicePath] = info;
     },
     updateSelectedCustomMenuData: (
       state,
@@ -92,6 +119,9 @@ const menusSlice = createSlice({
 
 export const {
   updateShowKeyPainter,
+  setPerKeyBrushColor,
+  setPerKeyStreamActive,
+  setCustomRgbSupport,
   updateSelectedCustomMenuData,
   updateCustomMenuData,
 } = menusSlice.actions;
@@ -206,6 +236,50 @@ export const updateCustomMenuRangeValue =
       const channel = command[0];
       await api.setCustomMenuValue(...command);
       channels.add(channel);
+    }
+    for (const channel of channels) {
+      await api.commitCustomMenu(channel);
+    }
+  };
+
+export const applyCustomMenuMap =
+  (menuData: CustomMenuData): AppThunk<Promise<void>> =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    if (!device) {
+      return;
+    }
+    const existing = getSelectedCustomMenuData(state) || {};
+    const merged = {
+      ...existing,
+      ...menuData,
+    };
+    dispatch(
+      updateSelectedCustomMenuData({
+        devicePath: device.path,
+        menuData: merged,
+      }),
+    );
+
+    if (isOfflineDevicePath(device.path)) {
+      saveOfflineDraft({menuData: merged as Record<string, number[]>});
+      return;
+    }
+
+    const api = getSelectedKeyboardAPI(state);
+    const commands = getCustomCommands(state) as Record<string, number[]>;
+    if (!api) {
+      return;
+    }
+
+    const channels = new Set<number>();
+    for (const [key, val] of Object.entries(menuData)) {
+      const cmdPrefix = commands[key];
+      if (!cmdPrefix || !Array.isArray(val)) continue;
+      if (typeof val[0] !== 'number') continue;
+      channels.add(cmdPrefix[0]);
+      await api.setCustomMenuValue(...cmdPrefix, ...(val as number[]));
     }
     for (const channel of channels) {
       await api.commitCustomMenu(channel);
@@ -483,6 +557,65 @@ export const updateV3MenuData =
           },
         }),
       );
+      await dispatch(probeCustomRgbCapability());
+    }
+  };
+
+export const probeCustomRgbCapability =
+  (): AppThunk<Promise<CustomRgbSupport>> => async (dispatch, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return {checked: false, supported: false, totalLeds: 0};
+    }
+    const probe = await api.probeCustomRgbSupport();
+    const result: CustomRgbSupport = {
+      checked: true,
+      supported: probe.supported,
+      totalLeds: probe.totalLeds,
+    };
+    dispatch(setCustomRgbSupport({devicePath: device.path, ...result}));
+    return result;
+  };
+
+export const streamPerKeyPatternToDevice =
+  (patternOverride?: RgbTuple[]): AppThunk<
+    Promise<{ok: boolean; reason: 'offline' | 'unsupported' | 'ok'}>
+  > =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return {ok: false, reason: 'offline'};
+    }
+    let support = state.menus.customRgbSupportMap[device.path];
+    if (!support || !support.checked) {
+      support = await dispatch(probeCustomRgbCapability());
+    }
+    if (!support.supported) {
+      dispatch(setPerKeyStreamActive(false));
+      return {ok: false, reason: 'unsupported'};
+    }
+    const leds = patternOverride ?? getPerKeyPattern(state);
+    await api.streamPerKeyRgb(leds);
+    dispatch(setPerKeyStreamActive(true));
+    return {ok: true, reason: 'ok'};
+  };
+
+export const stopPerKeyStreamOnDevice =
+  (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    dispatch(setPerKeyStreamActive(false));
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return;
+    }
+    const support = state.menus.customRgbSupportMap[device.path];
+    if (support?.supported) {
+      await api.disableCustomRgbStream();
     }
   };
 
@@ -533,6 +666,18 @@ export const getCommonMenusDataMap = (state: RootState) =>
 
 export const getShowKeyPainter = (state: RootState) =>
   state.menus.showKeyPainter;
+
+export const getPerKeyBrushColor = (state: RootState) =>
+  state.menus.perKeyBrushColor;
+
+export const getPerKeyStreamActive = (state: RootState) =>
+  state.menus.perKeyStreamActive;
+
+export const getSelectedCustomRgbSupport = createSelector(
+  (state: RootState) => state.menus.customRgbSupportMap,
+  getSelectedDevicePath,
+  (map, path) => (path ? map[path] : undefined),
+);
 
 export const getCustomMenuDataMap = (state: RootState) =>
   state.menus.customMenuDataMap;

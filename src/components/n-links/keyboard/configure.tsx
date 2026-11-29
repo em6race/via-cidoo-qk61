@@ -5,10 +5,7 @@ import {
   getSelectedKeyDefinitions,
 } from 'src/store/definitionsSlice';
 import {useAppSelector} from 'src/store/hooks';
-import {
-  getSelectedKeymap,
-  getSelectedPaletteColor,
-} from 'src/store/keymapSlice';
+import {getSelectedKeymap} from 'src/store/keymapSlice';
 import {getShowKeyPainter} from 'src/store/menusSlice';
 import {DisplayMode, NDimension} from 'src/types/keyboard-rendering';
 import {useColorPainter} from 'src/utils/use-color-painter';
@@ -34,11 +31,8 @@ export const ConfigureKeyboard = (props: {
   );
   const definition = useAppSelector(getSelectedDefinition);
   const showKeyPainter = useAppSelector(getShowKeyPainter);
-  const selectedPaletteColor = useAppSelector(getSelectedPaletteColor);
-  const {keyColors, onKeycapPointerDown, onKeycapPointerOver} = useColorPainter(
-    keys,
-    selectedPaletteColor,
-  );
+  const {keyColors, onKeycapPointerDown, onKeycapPointerOver} =
+    useColorPainter(keys);
   const [normalizedKeys, normalizedColors] = useMemo(() => {
     // skip keys without colors on it
     return keyColors && keys
@@ -53,7 +47,9 @@ export const ConfigureKeyboard = (props: {
     return null;
   }
 
-  const showKeyboardCanvas = normalizedKeys?.length && normalizedColors?.length;
+  const showKeyboardCanvas = Boolean(
+    showKeyPainter && normalizedKeys?.length && normalizedColors?.length,
+  );
 
   const KeyboardCanvas = getKeyboardCanvas(props.nDimension);
   return (
@@ -67,7 +63,7 @@ export const ConfigureKeyboard = (props: {
         mode={DisplayMode.Configure}
         shouldHide={showKeyPainter}
       />
-      {showKeyboardCanvas ? (
+      {showKeyboardCanvas && normalizedKeys && normalizedColors ? (
         <KeyboardCanvas
           matrixKeycodes={matrixKeycodes}
           keys={normalizedKeys}

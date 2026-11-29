@@ -6,6 +6,7 @@ import {
   KeyGroupProps,
   KeysKeys,
 } from 'src/types/keyboard-rendering';
+import {getRGB} from 'src/utils/color-math';
 import {getByteToKey} from 'src/utils/key';
 import {getBasicKeyDict} from 'src/utils/key-to-byte/dictionary-store';
 import {
@@ -17,6 +18,40 @@ import {
   getScale,
   KeycapMetric,
 } from 'src/utils/keyboard-rendering';
+import {
+  getContrastTextColor,
+  rgbToHex,
+  type RgbTuple,
+} from 'src/utils/qk61-led-map';
+import {Color} from 'three';
+
+export function keyColorsToPalette(
+  keyColors: number[][],
+  toLinearSRGB = false,
+): {c: string; t: string}[] {
+  return keyColors.map((entry) => {
+    if (entry.length >= 3) {
+      const rgb: RgbTuple = [entry[0], entry[1], entry[2]];
+      const hex = rgbToHex(rgb);
+      const legend = getContrastTextColor(rgb);
+      const c = toLinearSRGB
+        ? `#${new Color(hex).convertSRGBToLinear().getHexString()}`
+        : hex;
+      const t = toLinearSRGB
+        ? `#${new Color(legend).convertSRGBToLinear().getHexString()}`
+        : legend;
+      return {c, t};
+    }
+    const [hue, sat] = entry;
+    const rgbStr = getRGB({
+      hue: Math.round((255 * hue) / 360),
+      sat: Math.round(255 * sat),
+    });
+    const color = new Color(rgbStr);
+    const hex = `#${(toLinearSRGB ? color.convertSRGBToLinear() : color).getHexString()}`;
+    return {c: hex, t: hex};
+  });
+}
 
 export function getKeycapSharedProps<T>(
   k: VIAKey,

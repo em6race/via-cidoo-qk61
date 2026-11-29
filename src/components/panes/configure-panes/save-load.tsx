@@ -20,6 +20,18 @@ import {
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {getSelectedConnectedDevice} from 'src/store/devicesSlice';
 import {getExpressions, saveMacros} from 'src/store/macrosSlice';
+import {
+  applyCustomMenuMap,
+  getSelectedCustomMenuData,
+} from 'src/store/menusSlice';
+import {
+  getCustomLightingScenes,
+  getLayerNames,
+  getMacroMetaMap,
+  getPerKeyPattern,
+  importStudioMetadata,
+} from 'src/store/settingsSlice';
+import type {StudioMetadata} from 'src/utils/studio-metadata';
 import {useTranslation} from 'react-i18next';
 import {getSelectedDefinitionName} from 'src/store/definitionNameSlice';
 
@@ -28,6 +40,8 @@ type ViaSaveFile = {
   vendorProductId: number;
   layers: string[][];
   macros?: string[];
+  lighting?: Record<string, number[] | number[][]>;
+  studioMeta?: Partial<StudioMetadata>;
 };
 
 const isViaSaveFile = (obj: any): obj is ViaSaveFile =>
@@ -54,6 +68,11 @@ export const Pane: FC = () => {
   const rawLayers = useAppSelector(getSelectedRawLayers);
   const macros = useAppSelector((state) => state.macros);
   const expressions = useAppSelector(getExpressions);
+  const selectedMenuData = useAppSelector(getSelectedCustomMenuData);
+  const layerNames = useAppSelector(getLayerNames);
+  const macroMeta = useAppSelector(getMacroMetaMap);
+  const lightingScenes = useAppSelector(getCustomLightingScenes);
+  const perKeyPattern = useAppSelector(getPerKeyPattern);
   const {basicKeyToByte, byteToKey} = useAppSelector(getBasicKeyToByte);
 
   if (!selectedDefinition || !selectedDevice) {
@@ -77,6 +96,15 @@ export const Pane: FC = () => {
             getCodeForByte(keyByte, basicKeyToByte, byteToKey) || '',
         ),
       ),
+      ...(selectedMenuData && typeof selectedMenuData === 'object'
+        ? {lighting: selectedMenuData as Record<string, number[] | number[][]>}
+        : {}),
+      studioMeta: {
+        layerNames,
+        macroMeta,
+        lightingScenes,
+        perKeyPattern,
+      },
     };
 
     const content = stringify(saveFile);
@@ -166,6 +194,12 @@ export const Pane: FC = () => {
         );
 
         await dispatch(saveRawKeymapToDevice(keymap, selectedDevice));
+        if (saveFile.studioMeta && typeof saveFile.studioMeta === 'object') {
+          dispatch(importStudioMetadata(saveFile.studioMeta));
+        }
+        if (saveFile.lighting && typeof saveFile.lighting === 'object') {
+          await dispatch(applyCustomMenuMap(saveFile.lighting));
+        }
         setSuccessMessage(t('Successfully updated layout!'));
       } catch {
         setErrorMessage(t('Could not load file: invalid data.'));

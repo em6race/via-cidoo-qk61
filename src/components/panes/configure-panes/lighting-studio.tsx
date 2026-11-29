@@ -1,15 +1,19 @@
-import React, {useCallback, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import styled from 'styled-components';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
   faBookmark,
   faCircleInfo,
   faEye,
+  faHeart,
   faLightbulb,
   faLink,
   faMagnifyingGlass,
   faMoon,
+  faPaintbrush,
+  faPaperPlane,
   faPlus,
+  faRotateLeft,
   faSliders,
   faSun,
   faTrash,
@@ -18,11 +22,21 @@ import type {VIAMenu} from '@the-via/reader';
 import {SpanOverflowCell} from '../grid';
 import {AccentRange} from 'src/components/inputs/accent-range';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
+import {getIsOfflineDeviceSelected} from 'src/store/devicesSlice';
 import {
   applyLightingScene,
+  getPerKeyBrushColor,
+  getPerKeyStreamActive,
   getSelectedCustomMenuData,
+  getSelectedCustomRgbSupport,
+  getShowKeyPainter,
+  probeCustomRgbCapability,
+  setPerKeyBrushColor,
+  stopPerKeyStreamOnDevice,
+  streamPerKeyPatternToDevice,
   updateCustomMenuRangeValue,
   updateCustomMenuValue,
+  updateShowKeyPainter,
 } from 'src/store/menusSlice';
 import {
   deleteLightingScene,
@@ -30,13 +44,22 @@ import {
   enableGlobalHotKeys,
   getCustomLightingScenes,
   getLiveRgbPreviewEnabled,
+  getPerKeyPattern,
   getSyncLogoWithBacklight,
   saveLightingScene,
   setLiveRgbPreviewEnabled,
+  setPerKeyPattern,
   setSyncLogoWithBacklight,
 } from 'src/store/settingsSlice';
 import {getHex, getHSV, getRGB} from 'src/utils/color-math';
 import type {LightingScene} from 'src/utils/studio-metadata';
+import {
+  BRUSH_SWATCHES,
+  hexToRgb,
+  PER_KEY_PRESETS,
+  rgbToHex,
+  type PerKeyPreset,
+} from 'src/utils/qk61-led-map';
 
 type EffectOption = [string, number];
 type EffectCategory = 'all' | 'static' | 'ambient' | 'rainbow' | 'reactive';
@@ -655,10 +678,30 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
   const customScenes = useAppSelector(getCustomLightingScenes);
   const syncLogo = useAppSelector(getSyncLogoWithBacklight);
   const livePreview = useAppSelector(getLiveRgbPreviewEnabled);
+  const isOffline = useAppSelector(getIsOfflineDeviceSelected);
+  const showKeyPainter = useAppSelector(getShowKeyPainter);
+  const perKeyPattern = useAppSelector(getPerKeyPattern);
+  const brushColor = useAppSelector(getPerKeyBrushColor);
+  const streamActive = useAppSelector(getPerKeyStreamActive);
+  const customRgbSupport = useAppSelector(getSelectedCustomRgbSupport);
 
   const [effectFilter, setEffectFilter] = useState<EffectCategory>('all');
   const [effectSearch, setEffectSearch] = useState('');
   const [sceneName, setSceneName] = useState('');
+  const [brushHexDraft, setBrushHexDraft] = useState(() =>
+    rgbToHex(brushColor),
+  );
+  const [perKeyStatus, setPerKeyStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    setBrushHexDraft(rgbToHex(brushColor));
+  }, [brushColor]);
+
+  useEffect(() => {
+    return () => {
+      dispatch(updateShowKeyPainter(false));
+    };
+  }, [dispatch]);
 
   const backlightEffects = useMemo(
     () => extractMenuEffects(viaMenu, 'id_qmk_rgb_matrix_effect'),
@@ -753,6 +796,53 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
     dispatch(updateCustomMenuRangeValue('id_qmk_rgblight_brightness', val));
   };
 
+  const applyPresetPattern = async (preset: PerKeyPreset) => {
+    const next = preset.build();
+    dispatch(setPerKeyPattern(next));
+    dispatch(updateShowKeyPainter(true));
+    if (!isOffline && customRgbSupport?.supported) {
+      await dispatch(streamPerKeyPatternToDevice(next));
+      setPerKeyStatus(`Applied ${preset.name} to keyboard LEDs!`);
+    } else {
+      setPerKeyStatus(
+        isOffline
+          ? `Previewing "${preset.name}" on 61 keys (click keys on stage to paint).`
+          : `Previewing "${preset.name}" on stage. Stock FW does not stream per-key LEDs.`,
+      );
+    }
+  };
+
+  const handleBrushHexCommit = () => {
+    const parsed = hexToRgb(brushHexDraft);
+    if (parsed) {
+      dispatch(setPerKeyBrushColor(parsed));
+    } else {
+      setBrushHexDraft(rgbToHex(brushColor));
+    }
+  };
+
+  const handleStreamToKeyboard = async () => {
+    const res = await dispatch(streamPerKeyPatternToDevice(perKeyPattern));
+    if (res.reason === 'ok') {
+      setPerKeyStatus('Streamed 61-key pattern directly to QK61 V2!');
+    } else if (res.reason === 'offline') {
+      setPerKeyStatus('Connect your QK61 V2 via USB first.');
+    } else {
+      setPerKeyStatus(
+        'Stock firmware (0x03AAF8C7) returned 0xFF (global Channels 2 & 3 only). Flash custom QMK from Firmware tab for hardware per-key LEDs.',
+      );
+    }
+  };
+
+  const handleProbeFirmware = async () => {
+    const res = await dispatch(probeCustomRgbCapability());
+    setPerKeyStatus(
+      res.supported
+        ? `Custom QMK/SignalRGB protocol active (${res.totalLeds} LEDs). Ready to stream!`
+        : 'Stock VIA firmware detected: Channels 2 & 3 only (SignalRGB 0x21 returned 0xFF).',
+    );
+  };
+
   return (
     <ScrollArea>
       <Wrapper>
@@ -844,7 +934,10 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
                 <SceneChip key={scene.id} $active={isMatch}>
                   <SceneApplyBtn
                     type="button"
-                    onClick={() => dispatch(applyLightingScene(scene))}
+                    onClick={() => {
+                      dispatch(updateShowKeyPainter(false));
+                      dispatch(applyLightingScene(scene));
+                    }}
                   >
                     <SceneDot
                       $color={getRGB({
@@ -1140,6 +1233,138 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
           </Card>
         </DualGrid>
 
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <FontAwesomeIcon
+                icon={faHeart}
+                style={{color: '#ff2676'}}
+              />
+              <span>Per-Key RGB &amp; Heart Studio (61 Keys)</span>
+            </CardTitle>
+            <CardMeta>
+              {isOffline
+                ? 'Offline 61-Key Visual Designer'
+                : customRgbSupport?.supported
+                  ? `Custom QMK Active (${customRgbSupport.totalLeds} LEDs)`
+                  : 'Stock FW: Stage Preview Only (Needs Custom QMK)'}
+            </CardMeta>
+          </CardHeader>
+
+          <PillGroup>
+            <StudioButton
+              type="button"
+              $active={showKeyPainter}
+              onClick={() => dispatch(updateShowKeyPainter(!showKeyPainter))}
+            >
+              <FontAwesomeIcon size="xs" icon={faPaintbrush} />
+              <span>
+                {showKeyPainter
+                  ? 'Painting on Stage (Active)'
+                  : 'Show & Paint on Stage'}
+              </span>
+            </StudioButton>
+
+            {PER_KEY_PRESETS.map((preset) => (
+              <StudioButton
+                key={preset.id}
+                type="button"
+                onClick={() => applyPresetPattern(preset)}
+              >
+                <SceneDot $color={preset.previewColor} />
+                <span>{preset.name}</span>
+              </StudioButton>
+            ))}
+          </PillGroup>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <SwatchesRow style={{flex: 1}}>
+              {BRUSH_SWATCHES.map((sw) => {
+                const hex = rgbToHex(sw.rgb);
+                const selected = rgbToHex(brushColor) === hex;
+                return (
+                  <SwatchButton
+                    key={sw.label}
+                    type="button"
+                    title={sw.label}
+                    aria-label={`Brush ${sw.label}`}
+                    $bg={hex}
+                    $active={selected}
+                    onClick={() => dispatch(setPerKeyBrushColor(sw.rgb))}
+                  />
+                );
+              })}
+            </SwatchesRow>
+
+            <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
+              <ColorPreviewPill $bg={rgbToHex(brushColor)} />
+              <TextField
+                type="text"
+                value={brushHexDraft}
+                style={{width: 90, height: 32, fontFamily: 'var(--font-mono)'}}
+                aria-label="Brush hex color"
+                onFocus={() => dispatch(disableGlobalHotKeys())}
+                onBlur={() => {
+                  dispatch(enableGlobalHotKeys());
+                  handleBrushHexCommit();
+                }}
+                onChange={(e) => setBrushHexDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleBrushHexCommit();
+                }}
+              />
+            </div>
+          </div>
+
+          <PillGroup>
+            {!isOffline && (
+              <>
+                <StudioButton
+                  type="button"
+                  $active={streamActive}
+                  onClick={handleStreamToKeyboard}
+                >
+                  <FontAwesomeIcon size="xs" icon={faPaperPlane} />
+                  <span>Stream Pattern to Keyboard</span>
+                </StudioButton>
+                <StudioButton type="button" onClick={handleProbeFirmware}>
+                  <span>Check Custom RGB FW</span>
+                </StudioButton>
+                {streamActive && (
+                  <StudioButton
+                    type="button"
+                    onClick={() => dispatch(stopPerKeyStreamOnDevice())}
+                  >
+                    <FontAwesomeIcon size="xs" icon={faRotateLeft} />
+                    <span>Restore Firmware Effect</span>
+                  </StudioButton>
+                )}
+              </>
+            )}
+          </PillGroup>
+
+          {perKeyStatus && (
+            <InfoNote>
+              <FontAwesomeIcon
+                icon={faCircleInfo}
+                style={{
+                  color: 'var(--color_accent-text, var(--color_accent))',
+                  flexShrink: 0,
+                }}
+              />
+              <span>{perKeyStatus}</span>
+            </InfoNote>
+          )}
+        </Card>
+
         <InfoNote>
           <FontAwesomeIcon
             icon={faCircleInfo}
@@ -1149,11 +1374,10 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
             }}
           />
           <span>
-            CIDOO QK61 V2 stock VIA firmware controls global RGB Matrix
-            (channel 3, 46 effects) and Logo LED strip (channel 2, 7 modes).
-            Individual per-key static LED maps are not exposed by stock
-            firmware, so scenes and dual-channel sync let you switch full setups
-            in one click.
+            Stock VIA firmware controls global RGB Matrix (channel 3, 46
+            effects) and Logo LED strip (channel 2, 7 modes). Individual key
+            colors stream live over USB when running SignalRGB-enabled QMK
+            firmware (such as SRGBmods/EpomakerQMK for CIDOO QK61 V2).
           </span>
         </InfoNote>
       </Wrapper>

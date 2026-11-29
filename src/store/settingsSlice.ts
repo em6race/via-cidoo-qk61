@@ -12,12 +12,14 @@ import {makeSRGBTheme} from 'src/utils/keyboard-rendering';
 import {updateCSSVariables} from 'src/utils/color-math';
 import {webGLIsAvailable} from 'src/utils/test-webgl';
 import {
+  DEFAULT_LAYER_NAMES,
   LightingScene,
   loadStudioMetadata,
   MacroMetaEntry,
   saveStudioMetadata,
   StudioMetadata,
 } from 'src/utils/studio-metadata';
+import type {RgbTuple} from 'src/utils/qk61-led-map';
 
 // TODO: why are these settings mixed? Is it because we only want some of them cached? SHould we rename to "CachedSettings"?
 type SettingsState = Settings & {
@@ -170,6 +172,44 @@ const settingsSlice = createSlice({
       state.studio.liveRgbPreviewEnabled = action.payload;
       saveStudioMetadata(state.studio);
     },
+    setPerKeyPattern: (state, action: PayloadAction<RgbTuple[]>) => {
+      state.studio.perKeyPattern = action.payload.map((c) => [...c] as RgbTuple);
+      saveStudioMetadata(state.studio);
+    },
+    setPerKeySingleKey: (
+      state,
+      action: PayloadAction<{index: number; color: RgbTuple}>,
+    ) => {
+      const {index, color} = action.payload;
+      if (index >= 0 && index < state.studio.perKeyPattern.length) {
+        state.studio.perKeyPattern[index] = [...color];
+        saveStudioMetadata(state.studio);
+      }
+    },
+    importStudioMetadata: (
+      state,
+      action: PayloadAction<Partial<StudioMetadata>>,
+    ) => {
+      const incoming = action.payload;
+      if (incoming.layerNames) {
+        state.studio.layerNames = {
+          ...DEFAULT_LAYER_NAMES,
+          ...incoming.layerNames,
+        };
+      }
+      if (incoming.macroMeta) {
+        state.studio.macroMeta = incoming.macroMeta;
+      }
+      if (Array.isArray(incoming.lightingScenes)) {
+        state.studio.lightingScenes = incoming.lightingScenes;
+      }
+      if (Array.isArray(incoming.perKeyPattern)) {
+        state.studio.perKeyPattern = incoming.perKeyPattern.map(
+          (c) => [...c] as RgbTuple,
+        );
+      }
+      saveStudioMetadata(state.studio);
+    },
   },
 });
 
@@ -192,6 +232,9 @@ export const {
   deleteLightingScene,
   setSyncLogoWithBacklight,
   setLiveRgbPreviewEnabled,
+  setPerKeyPattern,
+  setPerKeySingleKey,
+  importStudioMetadata,
 } = settingsSlice.actions;
 
 export default settingsSlice.reducer;
@@ -235,3 +278,5 @@ export const getSyncLogoWithBacklight = (state: RootState) =>
   state.settings.studio.syncLogoWithBacklight;
 export const getLiveRgbPreviewEnabled = (state: RootState) =>
   state.settings.studio.liveRgbPreviewEnabled;
+export const getPerKeyPattern = (state: RootState) =>
+  state.settings.studio.perKeyPattern;

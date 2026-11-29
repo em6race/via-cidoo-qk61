@@ -1,3 +1,9 @@
+import {
+  buildHeartPattern,
+  QK61_KEY_LED_COUNT,
+  type RgbTuple,
+} from './qk61-led-map';
+
 export type LightingScene = {
   id: string;
   name: string;
@@ -27,6 +33,7 @@ export type StudioMetadata = {
   lightingScenes: LightingScene[];
   syncLogoWithBacklight: boolean;
   liveRgbPreviewEnabled: boolean;
+  perKeyPattern: RgbTuple[];
 };
 
 const STORAGE_KEY = 'cidoo_qk61_studio_meta_v1';
@@ -44,7 +51,28 @@ const DEFAULT_STUDIO_META: StudioMetadata = {
   lightingScenes: [],
   syncLogoWithBacklight: false,
   liveRgbPreviewEnabled: true,
+  perKeyPattern: buildHeartPattern(),
 };
+
+function sanitizePerKeyPattern(raw: unknown): RgbTuple[] {
+  if (!Array.isArray(raw) || raw.length !== QK61_KEY_LED_COUNT) {
+    return buildHeartPattern();
+  }
+  return raw.map((item) => {
+    if (
+      Array.isArray(item) &&
+      item.length >= 3 &&
+      item.every((n) => typeof n === 'number' && Number.isFinite(n))
+    ) {
+      return [
+        Math.max(0, Math.min(255, Math.round(item[0]))),
+        Math.max(0, Math.min(255, Math.round(item[1]))),
+        Math.max(0, Math.min(255, Math.round(item[2]))),
+      ];
+    }
+    return [18, 20, 26];
+  });
+}
 
 export function loadStudioMetadata(): StudioMetadata {
   try {
@@ -55,6 +83,7 @@ export function loadStudioMetadata(): StudioMetadata {
         layerNames: {...DEFAULT_LAYER_NAMES},
         macroMeta: {},
         lightingScenes: [],
+        perKeyPattern: buildHeartPattern(),
       };
     }
     const parsed = JSON.parse(raw) as Partial<StudioMetadata>;
@@ -72,6 +101,7 @@ export function loadStudioMetadata(): StudioMetadata {
         parsed.liveRgbPreviewEnabled === undefined
           ? true
           : Boolean(parsed.liveRgbPreviewEnabled),
+      perKeyPattern: sanitizePerKeyPattern(parsed.perKeyPattern),
     };
   } catch {
     return {
@@ -79,6 +109,7 @@ export function loadStudioMetadata(): StudioMetadata {
       layerNames: {...DEFAULT_LAYER_NAMES},
       macroMeta: {},
       lightingScenes: [],
+      perKeyPattern: buildHeartPattern(),
     };
   }
 }

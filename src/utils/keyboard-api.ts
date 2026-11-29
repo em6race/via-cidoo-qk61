@@ -43,6 +43,13 @@ enum APICommand {
 
   UI_SYNC_REQUEST = 0x16,
 
+  // SignalRGB QMK Custom Raw HID protocol (for custom-flashed QK61 V2)
+  SIGNALRGB_GET_QMK_VERSION = 0x21,
+  SIGNALRGB_STREAM_RGB_DATA = 0x24,
+  SIGNALRGB_SET_MODE_ENABLE = 0x25,
+  SIGNALRGB_SET_MODE_DISABLE = 0x26,
+  SIGNALRGB_GET_TOTAL_LEDS = 0x27,
+
   // DEPRECATED:
   BACKLIGHT_CONFIG_SET_VALUE = 0x07,
   BACKLIGHT_CONFIG_GET_VALUE = 0x08,
@@ -553,6 +560,80 @@ export class KeyboardAPI {
     await this.hidCommand(APICommand.BOOTLOADER_JUMP);
   }
 
+  async hidWriteOnly(command: Command, bytes: Array<number> = []): Promise<void> {
+    return new Promise((res, rej) => {
+      this.commandQueueWrapper.commandQueue.push({
+        res,
+        rej,
+        args: async () => {
+          const commandBytes = [COMMAND_START, command, ...bytes];
+          const paddedArray = new Array(33).fill(0);
+          commandBytes.forEach((val, idx) => {
+            if (idx < paddedArray.length) {
+              paddedArray[idx] = val;
+            }
+          });
+          await this.getHID().write(paddedArray);
+        },
+      });
+      if (!this.commandQueueWrapper.isFlushing) {
+        this.flushQueue();
+      }
+    });
+  }
+
+  async probeCustomRgbSupport(): Promise<{
+    supported: boolean;
+    totalLeds: number;
+  }> {
+    try {
+      const versionResp = await this.hidCommand(
+        APICommand.SIGNALRGB_GET_QMK_VERSION,
+        [],
+        'SIGNALRGB_GET_QMK_VERSION',
+        false,
+      );
+      if (versionResp[0] !== APICommand.SIGNALRGB_GET_QMK_VERSION) {
+        return {supported: false, totalLeds: 0};
+      }
+      const totalResp = await this.hidCommand(
+        APICommand.SIGNALRGB_GET_TOTAL_LEDS,
+        [],
+        'SIGNALRGB_GET_TOTAL_LEDS',
+        false,
+      );
+      return {
+        supported: true,
+        totalLeds: totalResp[1] ?? 64,
+      };
+    } catch {
+      return {supported: false, totalLeds: 0};
+    }
+  }
+
+  async streamPerKeyRgb(leds: [number, number, number][]): Promise<void> {
+    await this.hidWriteOnly(APICommand.SIGNALRGB_SET_MODE_ENABLE);
+    // SignalRGB QMK protocol caps each STREAM_RGB_DATA packet at 9 LEDs
+    const CHUNK_SIZE = 9;
+    for (let startIdx = 0; startIdx < leds.length; startIdx += CHUNK_SIZE) {
+      const slice = leds.slice(startIdx, startIdx + CHUNK_SIZE);
+      const payload = [
+        startIdx,
+        slice.length,
+        ...slice.flatMap(([r, g, b]) => [
+          Math.max(0, Math.min(255, Math.round(r))),
+          Math.max(0, Math.min(255, Math.round(g))),
+          Math.max(0, Math.min(255, Math.round(b))),
+        ]),
+      ];
+      await this.hidWriteOnly(APICommand.SIGNALRGB_STREAM_RGB_DATA, payload);
+    }
+  }
+
+  async disableCustomRgbStream(): Promise<void> {
+    await this.hidWriteOnly(APICommand.SIGNALRGB_SET_MODE_DISABLE);
+  }
+
   async setKey(layer: Layer, row: Row, column: Column, val: number) {
     const res = await this.hidCommand(APICommand.DYNAMIC_KEYMAP_SET_KEYCODE, [
       layer,
@@ -716,8 +797,12 @@ export class KeyboardAPI {
         this.commandQueueWrapper.commandQueue.shift() as CommandQueueEntry;
       // This allows us to queue promises in between hid commands, useful for timeouts
       if (typeof args === 'function') {
-        await args();
-        res();
+        try {
+          await args();
+          res();
+        } catch (e) {
+          rej(e);
+        }
       } else {
         try {
           const ans = await this._hidCommand(...args);

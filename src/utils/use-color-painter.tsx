@@ -1,61 +1,54 @@
 import {ThreeEvent} from '@react-three/fiber';
 import {VIAKey} from '@the-via/reader';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback} from 'react';
+import {getSelectedKeyboardAPI} from 'src/store/devicesSlice';
+import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {
-  getSelectedConnectedDevice,
-  getSelectedKeyboardAPI,
-} from 'src/store/devicesSlice';
-import {useAppSelector} from 'src/store/hooks';
-import {getSelectedCustomMenuData} from 'src/store/menusSlice';
-import {getHSVFrom256} from './color-math';
+  getPerKeyBrushColor,
+  getPerKeyStreamActive,
+  getSelectedCustomRgbSupport,
+} from 'src/store/menusSlice';
+import {getPerKeyPattern, setPerKeySingleKey} from 'src/store/settingsSlice';
 
-export const useColorPainter = (
-  keys: VIAKey[],
-  selectedPaletteColor: [number, number],
-) => {
-  const selectedDevice = useAppSelector(getSelectedConnectedDevice);
+export const useColorPainter = (keys: VIAKey[]) => {
+  const dispatch = useAppDispatch();
   const api = useAppSelector(getSelectedKeyboardAPI);
-  const customMenuData = useAppSelector(getSelectedCustomMenuData) || {
-    __perKeyRGB: [],
-  };
-  const [keyColors, setKeyColors] = useState<number[][]>([]);
-
-  useEffect(() => {
-    const perKeyRGB = (customMenuData as any).__perKeyRGB ?? [];
-    const ledIndices = keys.find((k) => 'li' in k)
-      ? keys.map((k) => k.li ?? -1)
-      : [];
-    const storeKeyColors = ledIndices.map((i: number) => {
-      const color = perKeyRGB[i ?? -1];
-      if (color) {
-        return getHSVFrom256(color);
-      }
-      return undefined;
-    });
-    setKeyColors(storeKeyColors as any);
-  }, [customMenuData.__perKeyRGB && customMenuData.__perKeyRGB.length, keys]);
+  const perKeyPattern = useAppSelector(getPerKeyPattern);
+  const brushColor = useAppSelector(getPerKeyBrushColor);
+  const streamActive = useAppSelector(getPerKeyStreamActive);
+  const customSupport = useAppSelector(getSelectedCustomRgbSupport);
 
   const onKeycapPointerHandler = useCallback(
     (evt: ThreeEvent<MouseEvent> | React.MouseEvent, idx: number) => {
-      if (evt.buttons === 1 && api) {
-        const hue = Math.round((selectedPaletteColor[0] * 255) / 360);
-        const sat = Math.round(selectedPaletteColor[1] * 255);
-        const ledIndex = keys[idx].li;
-        if (ledIndex !== undefined) {
-          api.setPerKeyRGBMatrix(ledIndex, hue, sat);
-          api.commitCustomMenu(0);
-          setKeyColors((colors) => {
-            colors[idx] = selectedPaletteColor;
-            return [...colors];
-          });
-        }
+      const buttons =
+        'nativeEvent' in evt && evt.nativeEvent
+          ? evt.nativeEvent.buttons
+          : evt.buttons;
+      if (buttons !== 1) return;
+      if (idx < 0 || idx >= keys.length) return;
+
+      dispatch(setPerKeySingleKey({index: idx, color: brushColor}));
+
+      if (api && streamActive && customSupport?.supported) {
+        const nextPattern = perKeyPattern.map((c, i) =>
+          i === idx ? brushColor : c,
+        );
+        void api.streamPerKeyRgb(nextPattern);
       }
     },
-    [setKeyColors, selectedPaletteColor, keys, selectedDevice],
+    [
+      api,
+      brushColor,
+      customSupport?.supported,
+      dispatch,
+      keys.length,
+      perKeyPattern,
+      streamActive,
+    ],
   );
 
   return {
-    keyColors,
+    keyColors: perKeyPattern,
     onKeycapPointerDown: onKeycapPointerHandler,
     onKeycapPointerOver: onKeycapPointerHandler,
   };
