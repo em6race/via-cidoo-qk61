@@ -114,7 +114,8 @@ export const NonSuspenseCanvasRouter = () => {
   const showAuthorizeButton = 'hid' in navigator || OVERRIDE_HID_CHECK;
   const isHiddenRoute =
     !showAuthorizeButton ||
-    ['/settings', '/errors', '/firmware', '/manual'].includes(path);
+    ['/settings', '/errors', '/firmware', '/manual'].includes(path) ||
+    showLoader;
   const hideCanvasScene = isHiddenRoute || hideConfigureScene;
   const configureKeyboardIsSelectable = useAppSelector(
     getConfigureKeyboardIsSelectable,

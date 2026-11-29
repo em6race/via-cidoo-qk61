@@ -17,7 +17,9 @@ import {loadKeymapFromDevice, getSelectedRawLayers, saveKeymapSuccess, saveRawKe
 import {getExpressions, loadMacros, loadMacrosSuccess, saveMacros} from './macrosSlice';
 import {
   applyCustomMenuMap,
+  fetchStudioTelemetry,
   getSelectedCustomMenuData,
+  probeCustomRgbCapability,
   updateSelectedCustomMenuData,
   updateV3MenuData,
 } from './menusSlice';
@@ -147,6 +149,8 @@ export const syncOfflineDraftToUsbDevice =
     await dispatch(updateV3MenuData(targetDevice));
     await dispatch(loadDefinitionName(targetDevice));
     await dispatch(loadFirmwareVersion(targetDevice));
+    await dispatch(probeCustomRgbCapability());
+    await dispatch(fetchStudioTelemetry());
     dispatch(markDeviceReady(targetDevice.path));
     return true;
   };
@@ -184,6 +188,8 @@ const selectConnectedDevice =
           await dispatch(loadDefinitionName(connectedDevice));
           await dispatch(loadFirmwareVersion(connectedDevice));
           await dispatch(updateV3MenuData(connectedDevice));
+          await dispatch(probeCustomRgbCapability());
+          await dispatch(fetchStudioTelemetry());
         }
       } catch (e) {
         dispatch(
@@ -368,9 +374,14 @@ export const reloadConnectedDevices =
       dispatch(selectConnectedDevice(firstConnectedDevice));
     } else if (validDevicesArr.length === 0 && !keepOffline) {
       dispatch(setForceAuthorize(true));
-      await dispatch(activateOfflineStudio());
     }
     return validDevicesArr.length;
+  };
+
+export const requestConnectKeyboard =
+  (): AppThunk<Promise<number>> => async (dispatch) => {
+    dispatch(setForceAuthorize(true));
+    return dispatch(reloadConnectedDevices(true));
   };
 
 export const loadSupportedIds = (): AppThunk => async (dispatch) => {

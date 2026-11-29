@@ -7,14 +7,15 @@
 ## Що всередині
 
 - **Готовий бінарник:** [../../public/firmware/cidoo_qk61_v2_studio.bin](../../public/firmware/cidoo_qk61_v2_studio.bin)
-  - Розмір: `75 036` байт (`0x1251C` з `0x1C000` допустимих до EEPROM, запас `39 652` байт)
-  - `SHA256`: `9DD0C980A8E06BAC4BD744FF5D62880933090B784047D09762BF92EC7BB0581E`
-  - VIA Protocol: `13` (`0x0D`), Firmware ID: `0x53524701`, Keycodes version: `0x00000009`
+  - Розмір: `76 404` байт (`0x12A74`, запас `27 020` байт до сторінки Flash Studio `0x1BC00` перед EEPROM `0x1C000`)
+  - `SHA256`: `72D0F0B6ACDCF7EE66471CF7E3B9CF0ECC0C9AB80EB50A35218AAFB37D97BD26`
+  - VIA Protocol: `13` (`0x0D`), Firmware ID: `0x53524702`, Keycodes version: `0x00000009`
   - SignalRGB Raw HID: `0x21..0x28` (`64` світлодіоди: клавіші `0..60` + Logo `61..63`)
+  - Studio Channel `4` (`0x07`/`0x08` cmd `0x04`): телеметрія батареї/зарядки, `NKRO`/`WinLock`/`Win-Mac`, автосон підсвітки, збереження Per-Key арту у Flash `0x1BC00`, захищений перехід у завантажувач (`0xA5 5A C1 D0`), живий тест матриці (`VIA_INSECURE = yes`).
 - **Кеймап:** [`keymaps/studio/`](keymaps/studio/) (`rules.mk`, `config.h`, `keymap.c`)
 - **Патч QMK:** [`patches/via-signalrgb.patch`](patches/via-signalrgb.patch) поверх `SRGBmods/EpomakerQMK` (коміт `b72bc615241a8327f3823ba39f8650bbade64eae`):
   1. Усі кейси `0x21..0x28` у `raw_hid_receive()` завершуються `return;` (не дублюють ехо через `raw_hid_send()` на потокових пакетах `0x24`/`0x25`/`0x26`).
-  2. `led_streaming()` масштабує R/G/B через `scale8(..., RGB_MATRIX_MAXIMUM_BRIGHTNESS)` (безпечний ліміт струму).
+  2. `led_streaming()` масштабує R/G/B через `scale8(..., RGB_MATRIX_MAXIMUM_BRIGHTNESS)` (безпечний ліміт струму) і відстежує стан потокового режиму (`g_signalrgb_stream_active`).
   3. `signalrgb_mode_enable()` не скидає матрицю повторно, якщо `RGB_MATRIX_SIGNALRGB` уже активний.
 
 ---

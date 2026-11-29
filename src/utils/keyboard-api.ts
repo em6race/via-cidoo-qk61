@@ -211,6 +211,41 @@ export const canConnect = (device: Device) => {
   }
 };
 
+const STUDIO_CHANNEL = 4;
+
+const enum StudioValueId {
+  TELEMETRY = 0x01,
+  NKRO = 0x02,
+  WIN_LOCK = 0x03,
+  MAC_WIN_MODE = 0x04,
+  RGB_IDLE_MIN = 0x05,
+  SET_ART_CHUNK = 0x06,
+  GET_ART_CHUNK = 0x07,
+  ART_COMMIT = 0x08,
+  LIVE_SYNC = 0x09,
+  BOOTLOADER = 0x7e,
+}
+
+export interface StudioHardwareTelemetry {
+  supported: boolean;
+  batteryPct: number;
+  chargingState: number; // 0 = battery/idle, 1 = charging, 2 = full
+  workMode: number; // 0 = BLE, 1 = 2.4G, 2 = USB
+  bleChannel: number; // 1..3
+  nkro: boolean;
+  macMode: boolean;
+  winLock: boolean;
+  rgbIdleMinutes: number; // 0..60
+  savedArtEnabled: boolean;
+  liveStreamActive: boolean;
+  rgbEnabled: boolean;
+  rgbMode: number;
+  connectStatus: number;
+  logoOn: boolean;
+  logoBrightness: number;
+  idleSleeping: boolean;
+}
+
 export class KeyboardAPI {
   kbAddr: HIDAddress;
 
@@ -554,6 +589,179 @@ export class KeyboardAPI {
 
   async resetEEPROM() {
     await this.hidCommand(APICommand.EEPROM_RESET);
+  }
+
+  async getStudioTelemetry(): Promise<StudioHardwareTelemetry | null> {
+    try {
+      const res = await this.hidCommand(
+        APICommand.CUSTOM_MENU_GET_VALUE,
+        [STUDIO_CHANNEL, StudioValueId.TELEMETRY],
+        'STUDIO_TELEMETRY',
+        false,
+      );
+      if (
+        res[0] !== APICommand.CUSTOM_MENU_GET_VALUE ||
+        res[1] !== STUDIO_CHANNEL ||
+        res[2] !== StudioValueId.TELEMETRY ||
+        res[3] !== 1
+      ) {
+        return null;
+      }
+      return {
+        supported: true,
+        batteryPct: res[4] ?? 0,
+        chargingState: res[5] ?? 0,
+        workMode: res[6] ?? 2,
+        bleChannel: res[7] ?? 1,
+        nkro: Boolean(res[8]),
+        macMode: Boolean(res[9]),
+        winLock: Boolean(res[10]),
+        rgbIdleMinutes: res[11] ?? 0,
+        savedArtEnabled: Boolean((res[12] ?? 0) & 0x01),
+        liveStreamActive: Boolean(res[13]),
+        rgbEnabled: Boolean(res[14]),
+        rgbMode: res[15] ?? 0,
+        connectStatus: res[16] ?? 0,
+        logoOn: Boolean(res[17]),
+        logoBrightness: res[18] ?? 0,
+        idleSleeping: Boolean(res[19]),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async setStudioNkro(enabled: boolean): Promise<boolean> {
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [STUDIO_CHANNEL, StudioValueId.NKRO, enabled ? 1 : 0],
+      'STUDIO_NKRO',
+      false,
+    );
+    return res[0] === APICommand.CUSTOM_MENU_SET_VALUE && Boolean(res[3]);
+  }
+
+  async setStudioWinLock(locked: boolean): Promise<boolean> {
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [STUDIO_CHANNEL, StudioValueId.WIN_LOCK, locked ? 1 : 0],
+      'STUDIO_WIN_LOCK',
+      false,
+    );
+    return res[0] === APICommand.CUSTOM_MENU_SET_VALUE && Boolean(res[3]);
+  }
+
+  async setStudioMacWinMode(macMode: boolean): Promise<boolean> {
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [STUDIO_CHANNEL, StudioValueId.MAC_WIN_MODE, macMode ? 1 : 0],
+      'STUDIO_MAC_WIN_MODE',
+      false,
+    );
+    return res[0] === APICommand.CUSTOM_MENU_SET_VALUE && Boolean(res[3]);
+  }
+
+  async setStudioRgbIdleMinutes(minutes: number): Promise<number> {
+    const clamped = Math.max(0, Math.min(60, Math.round(minutes)));
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [STUDIO_CHANNEL, StudioValueId.RGB_IDLE_MIN, clamped],
+      'STUDIO_RGB_IDLE',
+      false,
+    );
+    return res[0] === APICommand.CUSTOM_MENU_SET_VALUE ? (res[3] ?? clamped) : clamped;
+  }
+
+  async savePerKeyArtToFlash(leds: [number, number, number][]): Promise<boolean> {
+    const keys = leds.slice(0, 61);
+    const CHUNK_SIZE = 8;
+    for (let startIdx = 0; startIdx < keys.length; startIdx += CHUNK_SIZE) {
+      const slice = keys.slice(startIdx, startIdx + CHUNK_SIZE);
+      const res = await this.hidCommand(
+        APICommand.CUSTOM_MENU_SET_VALUE,
+        [
+          STUDIO_CHANNEL,
+          StudioValueId.SET_ART_CHUNK,
+          startIdx,
+          slice.length,
+          ...slice.flatMap(([r, g, b]) => [
+            Math.max(0, Math.min(255, Math.round(r))),
+            Math.max(0, Math.min(255, Math.round(g))),
+            Math.max(0, Math.min(255, Math.round(b))),
+          ]),
+        ],
+        'STUDIO_SET_ART_CHUNK',
+        false,
+      );
+      if (res[0] !== APICommand.CUSTOM_MENU_SET_VALUE) {
+        return false;
+      }
+    }
+    const commitRes = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [STUDIO_CHANNEL, StudioValueId.ART_COMMIT, 1],
+      'STUDIO_ART_COMMIT',
+      false,
+    );
+    return commitRes[0] === APICommand.CUSTOM_MENU_SET_VALUE;
+  }
+
+  async toggleSavedPerKeyFlashArt(enable: boolean): Promise<boolean> {
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [STUDIO_CHANNEL, StudioValueId.ART_COMMIT, enable ? 2 : 0],
+      'STUDIO_ART_TOGGLE',
+      false,
+    );
+    return res[0] === APICommand.CUSTOM_MENU_SET_VALUE;
+  }
+
+  async getSavedPerKeyArtFromFlash(): Promise<[number, number, number][] | null> {
+    const result: [number, number, number][] = [];
+    const CHUNK_SIZE = 8;
+    for (let startIdx = 0; startIdx < 61; startIdx += CHUNK_SIZE) {
+      const count = Math.min(CHUNK_SIZE, 61 - startIdx);
+      const res = await this.hidCommand(
+        APICommand.CUSTOM_MENU_GET_VALUE,
+        [STUDIO_CHANNEL, StudioValueId.GET_ART_CHUNK, startIdx, count],
+        'STUDIO_GET_ART_CHUNK',
+        false,
+      );
+      if (res[0] !== APICommand.CUSTOM_MENU_GET_VALUE) {
+        return null;
+      }
+      for (let i = 0; i < count; i++) {
+        result.push([res[5 + i * 3] ?? 0, res[5 + i * 3 + 1] ?? 0, res[5 + i * 3 + 2] ?? 0]);
+      }
+    }
+    return result;
+  }
+
+  async stopLiveRgbStream(): Promise<void> {
+    try {
+      const res = await this.hidCommand(
+        APICommand.CUSTOM_MENU_SET_VALUE,
+        [STUDIO_CHANNEL, StudioValueId.LIVE_SYNC, 0],
+        'STUDIO_LIVE_STOP',
+        false,
+      );
+      if (res[0] === APICommand.CUSTOM_MENU_SET_VALUE) {
+        return;
+      }
+    } catch {
+      // Fallback for v1 firmware that only implements SignalRGB disable
+    }
+    await this.disableCustomRgbStream();
+  }
+
+  async enterStudioBootloader(): Promise<boolean> {
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [STUDIO_CHANNEL, StudioValueId.BOOTLOADER, 0xa5, 0x5a, 0xc1, 0xd0],
+      'STUDIO_BOOTLOADER',
+      false,
+    );
+    return res[0] === APICommand.CUSTOM_MENU_SET_VALUE && res[7] === 0xaa;
   }
 
   async jumpToBootloader() {

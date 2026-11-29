@@ -1,15 +1,18 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import styled from 'styled-components';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
   faArrowUpRightFromSquare,
   faCheck,
+  faBatteryThreeQuarters,
+  faBolt,
   faCode,
   faCopy,
   faDownload,
   faKeyboard,
   faMicrochip,
   faPlug,
+  faPowerOff,
   faRotateLeft,
   faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
@@ -25,8 +28,12 @@ import {
 } from 'src/store/devicesThunks';
 import {getMacroBufferSize} from 'src/store/macrosSlice';
 import {
+  fetchStudioTelemetry,
   getSelectedCustomRgbSupport,
+  getSelectedStudioTelemetry,
   probeCustomRgbCapability,
+  setStudioHardwareOption,
+  triggerStudioBootloader,
 } from 'src/store/menusSlice';
 import {
   getSelectedFirmwareVersion,
@@ -423,6 +430,7 @@ export const FirmwarePane: React.FC = () => {
   const keycodesVersion = useAppSelector(getSelectedKeycodesVersion);
   const macroBufferSize = useAppSelector(getMacroBufferSize);
   const customRgbSupport = useAppSelector(getSelectedCustomRgbSupport);
+  const studioTelemetry = useAppSelector(getSelectedStudioTelemetry);
 
   const [lang, setLang] = useState<Lang>('uk');
   const [categoryFilter, setCategoryFilter] = useState<
@@ -432,10 +440,19 @@ export const FirmwarePane: React.FC = () => {
   const [copiedJson, setCopiedJson] = useState(false);
   const [confirmEepromReset, setConfirmEepromReset] = useState(false);
   const [eepromStatus, setEepromStatus] = useState<string | null>(null);
+  const [confirmBootloader, setConfirmBootloader] = useState(false);
+  const [bootloaderStatus, setBootloaderStatus] = useState<string | null>(null);
+  const [hwBusy, setHwBusy] = useState(false);
 
   const isOffline = isOfflineDevicePath(selectedDevice?.path);
   const isQk61Connected =
     !isOffline && isCidooQk61V2Vpid(selectedDevice?.vendorProductId);
+
+  useEffect(() => {
+    if (isQk61Connected) {
+      dispatch(fetchStudioTelemetry());
+    }
+  }, [dispatch, isQk61Connected]);
   const rawJsonString = useMemo(
     () => JSON.stringify(CIDOO_QK61_V2_RAW_DEFINITION, null, 2),
     [],
@@ -503,6 +520,40 @@ export const FirmwarePane: React.FC = () => {
           ? 'Не вдалося виконати скидання EEPROM через USB HID.'
           : 'Failed to reset keyboard EEPROM over USB HID.',
       );
+    }
+  };
+
+  const handleBootloaderJump = async () => {
+    if (!selectedDevice || isOffline || !studioTelemetry?.supported) return;
+    if (!confirmBootloader) {
+      setConfirmBootloader(true);
+      setTimeout(() => setConfirmBootloader(false), 6000);
+      return;
+    }
+    setConfirmBootloader(false);
+    const ok = await dispatch(triggerStudioBootloader());
+    setBootloaderStatus(
+      ok
+        ? lang === 'uk'
+          ? 'Клавіатура переходить у USB-накопичувач FIRMWARE.BIN (~102 KB). Скопіюйте туди файл .bin.'
+          : 'Keyboard rebooting into FIRMWARE.BIN USB Mass Storage drive (~102 KB). Copy your .bin there.'
+        : lang === 'uk'
+          ? 'Не вдалося перевести клавіатуру в режим оновлення.'
+          : 'Failed to enter FIRMWARE.BIN bootloader mode.',
+    );
+  };
+
+  const handleHardwarePatch = async (patch: {
+    nkro?: boolean;
+    winLock?: boolean;
+    macMode?: boolean;
+    rgbIdleMinutes?: number;
+  }) => {
+    setHwBusy(true);
+    try {
+      await dispatch(setStudioHardwareOption(patch));
+    } finally {
+      setHwBusy(false);
     }
   };
 
@@ -724,7 +775,194 @@ export const FirmwarePane: React.FC = () => {
                       ? 'Скинути налаштування клавіатури (EEPROM)'
                       : 'Reset Keyboard EEPROM'}
                 </SecondaryBtn>
+                {studioTelemetry?.supported && (
+                  <SecondaryBtn type="button" onClick={handleBootloaderJump}>
+                    <FontAwesomeIcon icon={faPowerOff} />
+                    {confirmBootloader
+                      ? uk
+                        ? 'Підтвердити перезавантаження у FIRMWARE.BIN?'
+                        : 'Confirm Reboot to FIRMWARE.BIN?'
+                      : uk
+                        ? 'Увійти в режим прошивки (FIRMWARE.BIN)'
+                        : 'Enter FIRMWARE.BIN Mode'}
+                  </SecondaryBtn>
+                )}
               </ActionRow>
+              {bootloaderStatus && (
+                <WarningNote>
+                  <FontAwesomeIcon icon={faPowerOff} />
+                  <div>{bootloaderStatus}</div>
+                </WarningNote>
+              )}
+              {studioTelemetry?.supported && (
+                <div
+                  style={{
+                    marginTop: 14,
+                    paddingTop: 14,
+                    borderTop: '1px solid var(--border_color_cell)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 12,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 12,
+                      alignItems: 'center',
+                      fontSize: 13,
+                      color: 'var(--color_label)',
+                    }}
+                  >
+                    <span>
+                      <FontAwesomeIcon
+                        icon={
+                          studioTelemetry.chargingState > 0
+                            ? faBolt
+                            : faBatteryThreeQuarters
+                        }
+                        style={{
+                          marginRight: 6,
+                          color:
+                            studioTelemetry.chargingState > 0
+                              ? '#34d399'
+                              : 'var(--color_accent-text, var(--color_accent))',
+                        }}
+                      />
+                      <strong>{studioTelemetry.batteryPct}%</strong>{' '}
+                      {studioTelemetry.chargingState === 2
+                        ? uk
+                          ? '(Повністю заряджено)'
+                          : '(Full)'
+                        : studioTelemetry.chargingState === 1
+                          ? uk
+                            ? '(Заряджається)'
+                            : '(Charging)'
+                          : uk
+                            ? '(Від батареї)'
+                            : '(Discharging)'}
+                    </span>
+                    <span>·</span>
+                    <span>
+                      {uk ? 'Режим:' : 'Link:'}{' '}
+                      <strong>
+                        {studioTelemetry.workMode === 2
+                          ? 'USB-C'
+                          : studioTelemetry.workMode === 1
+                            ? '2.4 GHz'
+                            : `BLE CH${studioTelemetry.bleChannel}`}
+                      </strong>
+                    </span>
+                    <span>·</span>
+                    <span>
+                      {uk ? 'Flash Per-Key Арт:' : 'Flash Per-Key Art:'}{' '}
+                      <strong>
+                        {studioTelemetry.savedArtEnabled
+                          ? uk
+                            ? 'Увімкнено (Автономно)'
+                            : 'Active (Autonomous)'
+                          : uk
+                            ? 'Вимкнено'
+                            : 'Off'}
+                      </strong>
+                    </span>
+                  </div>
+
+                  <ActionRow>
+                    <SecondaryBtn
+                      type="button"
+                      disabled={hwBusy}
+                      onClick={() =>
+                        handleHardwarePatch({macMode: !studioTelemetry.macMode})
+                      }
+                    >
+                      {uk ? 'ОС:' : 'OS:'}{' '}
+                      <strong>
+                        {studioTelemetry.macMode ? 'Mac (L1)' : 'Windows (L0)'}
+                      </strong>
+                    </SecondaryBtn>
+                    <SecondaryBtn
+                      type="button"
+                      disabled={hwBusy}
+                      onClick={() =>
+                        handleHardwarePatch({nkro: !studioTelemetry.nkro})
+                      }
+                    >
+                      {uk ? 'Роловер:' : 'Rollover:'}{' '}
+                      <strong>
+                        {studioTelemetry.nkro ? 'NKRO (All-Key)' : '6KRO'}
+                      </strong>
+                    </SecondaryBtn>
+                    <SecondaryBtn
+                      type="button"
+                      disabled={hwBusy || studioTelemetry.macMode}
+                      onClick={() =>
+                        handleHardwarePatch({winLock: !studioTelemetry.winLock})
+                      }
+                      title={
+                        studioTelemetry.macMode
+                          ? 'Win Lock is disabled in Mac mode'
+                          : 'Toggle Windows Key Lock'
+                      }
+                    >
+                      {'Win Lock:'}{' '}
+                      <strong>
+                        {studioTelemetry.winLock
+                          ? uk
+                            ? 'Заблоковано'
+                            : 'Locked'
+                          : uk
+                            ? 'Відкрито'
+                            : 'Unlocked'}
+                      </strong>
+                    </SecondaryBtn>
+                    <SecondaryBtn
+                      type="button"
+                      disabled={hwBusy}
+                      onClick={() => dispatch(fetchStudioTelemetry())}
+                    >
+                      {uk ? 'Оновити телеметрію' : 'Refresh Telemetry'}
+                    </SecondaryBtn>
+                  </ActionRow>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 12,
+                      color: 'var(--color_label)',
+                    }}
+                  >
+                    <span>
+                      {uk ? 'Автосон підсвітки (RGB Idle):' : 'RGB Auto-Sleep:'}
+                    </span>
+                    {[0, 2, 5, 10, 15, 30].map((mins) => (
+                      <SecondaryBtn
+                        key={mins}
+                        type="button"
+                        disabled={hwBusy}
+                        style={{
+                          height: 28,
+                          padding: '0 10px',
+                          fontSize: 12,
+                          borderColor:
+                            studioTelemetry.rgbIdleMinutes === mins
+                              ? 'var(--color_accent)'
+                              : undefined,
+                        }}
+                        onClick={() =>
+                          handleHardwarePatch({rgbIdleMinutes: mins})
+                        }
+                      >
+                        {mins === 0 ? (uk ? 'Вимк' : 'Off') : `${mins}m`}
+                      </SecondaryBtn>
+                    ))}
+                  </div>
+                </div>
+              )}
               {eepromStatus && (
                 <WarningNote>
                   <FontAwesomeIcon icon={faCheck} />
@@ -807,8 +1045,8 @@ export const FirmwarePane: React.FC = () => {
               />
               <div>
                 {uk
-                  ? `Порада: Для поклавішного малювання («Сердечко» / SignalRGB у Lighting Studio) завантажте готову відкриту прошивку кнопкою вище або зберіть із вихідних файлів у ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (SRGBmods/EpomakerQMK + SignalRGB патч, 75 036 Б з 114 688 Б до EEPROM). Офіційний заводський відкат (CIDOO QK61 V2 V0102 з cidootech.com) прошивається тим самим способом через FIRMWARE.BIN.`
-                  : `Tip: For live 61-key RGB painting (Heart / SignalRGB presets in Lighting Studio), download FIRMWARE.BIN above or rebuild from ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (SRGBmods/EpomakerQMK + SignalRGB patch, 75,036 B / 114,688 B flash margin). You can restore the official stock firmware from cidootech.com anytime using the same FIRMWARE.BIN copy method.`}
+                  ? `Порада: Для поклавішного малювання («Сердечко» / SignalRGB + Flash-збереження, телеметрії та живого тесту матриці) завантажте готову відкриту прошивку v2 (0x53524702) кнопкою вище або зберіть із вихідних файлів у ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (76 404 Б). Офіційний заводський відкат (CIDOO QK61 V2 V0102 з cidootech.com) прошивається тим самим способом через FIRMWARE.BIN.`
+                  : `Tip: For live 61-key RGB painting (Heart / SignalRGB + Flash persistence, battery/OS telemetry, and live Matrix Tester), download v2 FIRMWARE.BIN (0x53524702) above or rebuild from ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (76,404 B). You can restore official stock firmware from cidootech.com anytime using FIRMWARE.BIN.`}
               </div>
             </WarningNote>
           </SectionCard>

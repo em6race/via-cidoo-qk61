@@ -18,22 +18,23 @@
   - **Copy / Paste / Transparent (`▽`) / Clear (`KC_NO`) / Any (QMK)** — швидкі дії та введення довільного QMK-коду або `0xHEX`.
   - **Конструктор `Combos & Tap-Hold`** — візуальне створення гарячих комбінацій (`Ctrl / Shift / Alt / Win + Key`), **Layer-Tap** (`LT(layer, key)`) і **Mod-Tap** (`MT(mod, key)`) із чистим відображенням на 2D/3D-кейкапах.
   - Підтримка перейменування шарів і макросів, а також **Undo / Redo** (`Ctrl+Z` / `Ctrl+Shift+Z`).
-- **Lighting Studio + Per-Key RGB (Heart Painter)**
+- **Lighting Studio + Per-Key RGB (Heart Painter & Live Modes)**
   - Окреме керування **Backlight RGB Matrix** (46 ефектів) і **Logo LED** (7 ефектів), швидкі палітри та власні збережені пресети сцен.
-  - **Per-Key RGB (61 клавіша):** пресети **Heart**, **UA Flag**, **WASD Gaming**, **Alphas & Mods** та поклавішне малювання пензлем на 3D/2D клавіатурі в реальному часі (поверх відкритої QMK-прошивки з протоколом SignalRGB `0x21–0x28`).
+  - **Per-Key RGB (61 клавіша) + Автономне збереження у Flash:** пресети **Heart**, **UA Flag**, **WASD Gaming**, **Alphas & Mods**, малювання пензлем на 3D/2D клавіатурі та кнопка **Save Pattern to Keyboard Flash** (`0x1BC00`), щоб сердечко чи інший малюнок працювали автономно в BLE / 2.4G і після вимкнення живлення.
+  - **Живі браузерні режими:** 12-смуговий **Audio Visualizer** (мікрофон або звук вкладки через Web Audio API) і **Pomodoro Timer Bar** на цифровому ряді `1–0` із фінальним сердечком.
 - **Key Tester під QK61 V2 (`/test`)**
-  - Тестер клавіш працює безпосередньо на 61-клавішному макеті CIDOO QK61 V2 (включно з live-тестом матриці через USB).
+  - Тестер клавіш працює безпосередньо на 61-клавішному макеті CIDOO QK61 V2 (включно з live-тестом матриці через USB із `VIA_INSECURE`).
 - **Firmware (`/firmware`) і Електронний мануал (`/manual`)**
-  - Live-телеметрія (`VIA protocol`, `FW version`, `Keycodes version`, статус Per-Key RGB), експорт `CIDOO_QK61_V2.json`, завантаження готової кастомної прошивки [`FIRMWARE.BIN`](public/firmware/cidoo_qk61_v2_studio.bin), безпечний USB HID EEPROM Reset (`0x0A`) та перевірена інструкція прошивки (`Hold ESC + USB-C` -> `03EB:2045`).
+  - Live-телеметрія (`VIA protocol`, `FW version`, `Keycodes version`, батарея `%`/зарядка, режим `USB/2.4G/BLE`, швидкі перемикачі `WIN/MAC`, `NKRO/6KRO`, `Win Lock`, автосон RGB, підтверджений 1-кліковий перехід у `FIRMWARE.BIN`), експорт `CIDOO_QK61_V2.json`, завантаження прошивки [`FIRMWARE.BIN`](public/firmware/cidoo_qk61_v2_studio.bin) та безпечний USB HID EEPROM Reset (`0x0A`).
   - Повний офлайн-мануал (UA / EN) із пошуком по `FN`-комбінаціях, режимах підключення, індикації заряду та усуненні проблем.
 
 ---
 
-## Кастомна прошивка QMK під поклавішне RGB («Сердечко» та малювання)
+## Кастомна прошивка QMK під поклавішне RGB («Сердечко», Flash-збереження та телеметрія)
 
-Стокова прошивка CIDOO не відкриває керування окремими світлодіодами по USB. У репозиторії вже є готова відкрита прошивка **QMK `cidoo/qk61/v2:studio`** (VIA V3 v13 + SignalRGB `0x21–0x28`, перевірена на реальній платі `ES32FS026`) та всі вихідні файли для самостійної перезбірки:
+Стокова прошивка CIDOO не відкриває керування окремими світлодіодами по USB. У репозиторії вже є готова відкрита прошивка **QMK `cidoo/qk61/v2:studio` (`0x53524702`)** (VIA V3 v13 + SignalRGB `0x21–0x28` + Studio Channel `4`, перевірена на реальній платі `ES32FS026`) та всі вихідні файли для самостійної перезбірки:
 
-- **Готовий бінарник:** [public/firmware/cidoo_qk61_v2_studio.bin](public/firmware/cidoo_qk61_v2_studio.bin) (`75 036` Б, `SHA256: 9DD0C980A8E06BAC4BD744FF5D62880933090B784047D09762BF92EC7BB0581E`) — також завантажується прямо з вкладки **Firmware** у веб-застосунку під ім’ям `FIRMWARE.BIN`.
+- **Готовий бінарник:** [public/firmware/cidoo_qk61_v2_studio.bin](public/firmware/cidoo_qk61_v2_studio.bin) (`76 404` Б, `SHA256: 72D0F0B6ACDCF7EE66471CF7E3B9CF0ECC0C9AB80EB50A35218AAFB37D97BD26`) — також завантажується прямо з вкладки **Firmware** у веб-застосунку під ім’ям `FIRMWARE.BIN`.
 - **Вихідні файли, патч і скрипт збірки:** [firmware/cidoo-qk61-v2-studio/](firmware/cidoo-qk61-v2-studio/)
 
 ### Швидка прошивка за 1 хвилину (USB Mass Storage `03EB:2045`)

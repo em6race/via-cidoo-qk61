@@ -1,4 +1,4 @@
-import React, {useMemo} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import styled from 'styled-components';
 import {Link, useLocation} from 'wouter';
 import PANES from '../../utils/pane-config';
@@ -10,7 +10,20 @@ import {
   updateRenderMode,
 } from 'src/store/settingsSlice';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
-import {faCube, faMoon, faSquare, faSun} from '@fortawesome/free-solid-svg-icons';
+import {
+  faBatteryThreeQuarters,
+  faBolt,
+  faCube,
+  faMoon,
+  faPlus,
+  faRightFromBracket,
+  faSquare,
+  faSun,
+} from '@fortawesome/free-solid-svg-icons';
+import {getSelectedStudioTelemetry} from 'src/store/menusSlice';
+import {getIsOfflineDeviceSelected} from 'src/store/devicesSlice';
+import {getSelectedDefinition} from 'src/store/definitionsSlice';
+import {requestConnectKeyboard} from 'src/store/devicesThunks';
 import {ErrorLink, ErrorsPaneConfig} from '../panes/errors';
 import {useTranslation} from 'react-i18next';
 import {LanguageSelect} from './language-select';
@@ -185,8 +198,35 @@ export const UnconnectedGlobalMenu = () => {
   const dispatch = useAppDispatch();
   const themeMode = useAppSelector(getThemeMode);
   const renderMode = useAppSelector(getRenderMode);
+  const studioTelemetry = useAppSelector(getSelectedStudioTelemetry);
+  const isOffline = useAppSelector(getIsOfflineDeviceSelected);
+  const selectedDefinition = useAppSelector(getSelectedDefinition);
+  const [serverProtected, setServerProtected] = useState(false);
 
   const [location] = useLocation();
+
+  useEffect(() => {
+    let active = true;
+    fetch('/auth/status', {credentials: 'same-origin'})
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data && data.protected === true) {
+          setServerProtected(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/auth/logout', {method: 'POST', credentials: 'same-origin'});
+    } finally {
+      window.location.reload();
+    }
+  };
 
   const Panes = useMemo(() => {
     return PANES.filter((pane) => pane.key !== ErrorsPaneConfig.key).map(
@@ -223,6 +263,51 @@ export const UnconnectedGlobalMenu = () => {
       <NavTabs aria-label="Primary navigation">{Panes}</NavTabs>
 
       <RightGroup>
+        {(isOffline || !selectedDefinition) && (
+          <UtilityButton
+            type="button"
+            onClick={() => dispatch(requestConnectKeyboard())}
+            title="Прив’язати CIDOO QK61 V2 через WebHID (USB або 2.4G)"
+            aria-label="Прив’язати клавіатуру по USB"
+          >
+            <FontAwesomeIcon
+              size="xs"
+              icon={faPlus}
+              style={{color: 'var(--color_accent-text, var(--color_accent))'}}
+            />
+            <span>Прив’язати</span>
+          </UtilityButton>
+        )}
+        {!isOffline && studioTelemetry?.supported && (
+          <Link to="/firmware" style={{opacity: 1}}>
+            <UtilityButton
+              type="button"
+              title={`QK61 V2 Hardware Telemetry · Battery ${studioTelemetry.batteryPct}% · ${studioTelemetry.macMode ? 'MAC' : 'WIN'} · ${studioTelemetry.nkro ? 'NKRO' : '6KRO'}`}
+              aria-label="QK61 V2 hardware telemetry"
+            >
+              <FontAwesomeIcon
+                size="sm"
+                icon={
+                  studioTelemetry.chargingState > 0
+                    ? faBolt
+                    : faBatteryThreeQuarters
+                }
+                style={{
+                  color:
+                    studioTelemetry.chargingState > 0
+                      ? '#34d399'
+                      : studioTelemetry.batteryPct <= 20
+                        ? '#f87171'
+                        : 'var(--color_accent-text, var(--color_accent))',
+                }}
+              />
+              <span>{studioTelemetry.batteryPct}%</span>
+              <span style={{opacity: 0.72}}>
+                {studioTelemetry.macMode ? 'MAC' : 'WIN'}
+              </span>
+            </UtilityButton>
+          </Link>
+        )}
         {webGLIsAvailable && (
           <UtilityButton
             type="button"
@@ -256,6 +341,17 @@ export const UnconnectedGlobalMenu = () => {
           />
         </UtilityButton>
         <LanguageSelect />
+        {serverProtected && (
+          <UtilityButton
+            type="button"
+            onClick={handleLogout}
+            title="Вийти (блокувати доступ до приватного хабу)"
+            aria-label="Вийти з приватного сайту"
+            style={{padding: 0}}
+          >
+            <FontAwesomeIcon size="sm" icon={faRightFromBracket} />
+          </UtilityButton>
+        )}
       </RightGroup>
     </GlobalContainer>
   );

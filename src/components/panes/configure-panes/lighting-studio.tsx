@@ -4,36 +4,51 @@ import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
   faBookmark,
   faCircleInfo,
+  faClock,
+  faDownload,
   faEye,
+  faFloppyDisk,
   faHeart,
   faLightbulb,
   faLink,
   faMagnifyingGlass,
+  faMicrophone,
   faMoon,
   faPaintbrush,
   faPaperPlane,
+  faPlay,
   faPlus,
   faRotateLeft,
   faSliders,
+  faStop,
   faSun,
   faTrash,
+  faVolumeHigh,
 } from '@fortawesome/free-solid-svg-icons';
 import type {VIAMenu} from '@the-via/reader';
 import {SpanOverflowCell} from '../grid';
 import {AccentRange} from 'src/components/inputs/accent-range';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
-import {getIsOfflineDeviceSelected} from 'src/store/devicesSlice';
+import {
+  getIsOfflineDeviceSelected,
+  getSelectedKeyboardAPI,
+} from 'src/store/devicesSlice';
 import {
   applyLightingScene,
+  fetchStudioTelemetry,
   getPerKeyBrushColor,
   getPerKeyStreamActive,
   getSelectedCustomMenuData,
   getSelectedCustomRgbSupport,
+  getSelectedStudioTelemetry,
   getShowKeyPainter,
+  loadSavedFlashArtFromDevice,
   probeCustomRgbCapability,
+  savePerKeyPatternToFlash,
   setPerKeyBrushColor,
-  stopPerKeyStreamOnDevice,
+  stopLiveRgbStreamOnDevice,
   streamPerKeyPatternToDevice,
+  toggleSavedFlashArtOnDevice,
   updateCustomMenuRangeValue,
   updateCustomMenuValue,
   updateShowKeyPainter,
@@ -60,6 +75,13 @@ import {
   rgbToHex,
   type PerKeyPreset,
 } from 'src/utils/qk61-led-map';
+import {
+  extractAudioBandLevels,
+  renderAudioSpectrumFrame,
+  renderPomodoroFrame,
+  type AudioPaletteId,
+  type PomodoroPhase,
+} from 'src/utils/qk61-live-modes';
 
 type EffectOption = [string, number];
 type EffectCategory = 'all' | 'static' | 'ambient' | 'rainbow' | 'reactive';
@@ -694,6 +716,8 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
   const brushColor = useAppSelector(getPerKeyBrushColor);
   const streamActive = useAppSelector(getPerKeyStreamActive);
   const customRgbSupport = useAppSelector(getSelectedCustomRgbSupport);
+  const studioTelemetry = useAppSelector(getSelectedStudioTelemetry);
+  const keyboardApi = useAppSelector(getSelectedKeyboardAPI);
 
   const [effectFilter, setEffectFilter] = useState<EffectCategory>('all');
   const [effectSearch, setEffectSearch] = useState('');
@@ -702,16 +726,112 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
     rgbToHex(brushColor),
   );
   const [perKeyStatus, setPerKeyStatus] = useState<string | null>(null);
+  const [flashBusy, setFlashBusy] = useState(false);
+
+  // Live Browser Modes (Audio Visualizer & Pomodoro Timer)
+  const [audioRunning, setAudioRunning] = useState(false);
+  const [audioSourceLabel, setAudioSourceLabel] = useState<'mic' | 'tab' | null>(null);
+  const [audioPalette, setAudioPalette] = useState<AudioPaletteId>('heart');
+  const [audioStatus, setAudioStatus] = useState<string | null>(null);
+
+  const [pomodoroMinutes, setPomodoroMinutes] = useState<number>(25);
+  const [pomodoroPhase, setPomodoroPhase] = useState<PomodoroPhase>('idle');
+  const [pomodoroRemainingSec, setPomodoroRemainingSec] = useState<number>(25 * 60);
+
+  const audioCleanupRef = useRef<(() => void) | null>(null);
+  const streamInFlightRef = useRef(false);
+  const liveRefs = useRef({
+    isOffline,
+    customRgbSupport,
+    keyboardApi,
+    audioPalette,
+  });
+  liveRefs.current = {isOffline, customRgbSupport, keyboardApi, audioPalette};
 
   useEffect(() => {
     setBrushHexDraft(rgbToHex(brushColor));
   }, [brushColor]);
 
   useEffect(() => {
+    if (!isOffline) {
+      dispatch(fetchStudioTelemetry());
+    }
+  }, [dispatch, isOffline]);
+
+  const stopAudioVisualizer = useCallback(
+    (restoreDevice = false) => {
+      if (audioCleanupRef.current) {
+        audioCleanupRef.current();
+        audioCleanupRef.current = null;
+      }
+      setAudioRunning(false);
+      setAudioSourceLabel(null);
+      if (restoreDevice) {
+        dispatch(stopLiveRgbStreamOnDevice());
+      }
+    },
+    [dispatch],
+  );
+
+  useEffect(() => {
     return () => {
+      stopAudioVisualizer(false);
       dispatch(updateShowKeyPainter(false));
     };
-  }, [dispatch]);
+  }, [dispatch, stopAudioVisualizer]);
+
+  useEffect(() => {
+    if (pomodoroPhase !== 'focus' && pomodoroPhase !== 'done') {
+      return;
+    }
+
+    const startedDoneAt = Date.now();
+    const tickMs = pomodoroPhase === 'done' ? 550 : 1000;
+    const totalSec = Math.max(1, pomodoroMinutes * 60);
+
+    const pushFrame = (remSec: number, phase: PomodoroPhase) => {
+      const frame = renderPomodoroFrame(
+        remSec / totalSec,
+        phase,
+        Date.now() - startedDoneAt,
+      );
+      dispatch(setPerKeyPattern(frame));
+      const {
+        isOffline: off,
+        customRgbSupport: sup,
+        keyboardApi: api,
+      } = liveRefs.current;
+      if (!off && sup?.supported && api && !streamInFlightRef.current) {
+        streamInFlightRef.current = true;
+        api.streamPerKeyRgb(frame).finally(() => {
+          streamInFlightRef.current = false;
+        });
+      }
+    };
+
+    pushFrame(pomodoroRemainingSec, pomodoroPhase);
+
+    const timer = window.setInterval(() => {
+      if (pomodoroPhase === 'focus') {
+        setPomodoroRemainingSec((prev) => {
+          const next = Math.max(0, prev - 1);
+          if (next === 0) {
+            setPomodoroPhase('done');
+            pushFrame(0, 'done');
+          } else {
+            pushFrame(next, 'focus');
+          }
+          return next;
+        });
+      } else {
+        pushFrame(0, 'done');
+      }
+    }, tickMs);
+
+    return () => window.clearInterval(timer);
+    // Intentionally keep stable interval lifecycle per phase/duration
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch, pomodoroPhase, pomodoroMinutes]);
 
   const backlightEffects = useMemo(
     () => extractMenuEffects(viaMenu, 'id_qmk_rgb_matrix_effect'),
@@ -846,11 +966,184 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
 
   const handleProbeFirmware = async () => {
     const res = await dispatch(probeCustomRgbCapability());
+    const tel = await dispatch(fetchStudioTelemetry());
     setPerKeyStatus(
       res.supported
-        ? `Custom QMK/SignalRGB protocol active (${res.totalLeds} LEDs). Ready to stream!`
+        ? tel?.supported
+          ? `Studio v2 QMK active (${res.totalLeds} LEDs) + Flash Persistence ready!`
+          : `Studio v1 QMK active (${res.totalLeds} LEDs). Flash v2 from Firmware tab for Flash Persistence.`
         : 'Stock VIA firmware detected: Channels 2 & 3 only (SignalRGB 0x21 returned 0xFF).',
     );
+  };
+
+  const handleSavePatternToFlash = async () => {
+    if (isOffline) {
+      setPerKeyStatus('Connect your QK61 V2 via USB first.');
+      return;
+    }
+    if (!studioTelemetry?.supported) {
+      setPerKeyStatus(
+        'Persistent Flash Art requires Studio v2 firmware (0x53524702). Update from Firmware tab.',
+      );
+      return;
+    }
+    stopAudioVisualizer(false);
+    setPomodoroPhase('idle');
+    setFlashBusy(true);
+    try {
+      const ok = await dispatch(savePerKeyPatternToFlash(perKeyPattern));
+      setPerKeyStatus(
+        ok
+          ? 'Saved 61-key pattern to keyboard Flash! Persists across USB unplug, BLE, and 2.4G.'
+          : 'Failed to save pattern to keyboard Flash.',
+      );
+    } finally {
+      setFlashBusy(false);
+    }
+  };
+
+  const handleLoadPatternFromFlash = async () => {
+    if (isOffline || !studioTelemetry?.supported) return;
+    setFlashBusy(true);
+    try {
+      const leds = await dispatch(loadSavedFlashArtFromDevice());
+      if (leds && leds.length === 61) {
+        dispatch(setPerKeyPattern(leds));
+        dispatch(updateShowKeyPainter(true));
+        setPerKeyStatus('Loaded saved 61-key pattern from keyboard Flash.');
+      } else {
+        setPerKeyStatus('No saved Flash pattern found on keyboard.');
+      }
+    } finally {
+      setFlashBusy(false);
+    }
+  };
+
+  const handleToggleFlashArt = async () => {
+    if (isOffline || !studioTelemetry?.supported) return;
+    setFlashBusy(true);
+    try {
+      const nextEnable = !studioTelemetry.savedArtEnabled;
+      const ok = await dispatch(toggleSavedFlashArtOnDevice(nextEnable));
+      if (ok) {
+        setPerKeyStatus(
+          nextEnable
+            ? 'Enabled saved Flash Art on keyboard (autonomous mode).'
+            : 'Disabled Flash Art and restored standard QMK RGB effect.',
+        );
+      }
+    } finally {
+      setFlashBusy(false);
+    }
+  };
+
+  const startAudioVisualizer = async (source: 'mic' | 'tab') => {
+    stopAudioVisualizer(false);
+    setPomodoroPhase('idle');
+    setAudioStatus(null);
+
+    try {
+      let mediaStream: MediaStream;
+      if (source === 'mic') {
+        mediaStream = await navigator.mediaDevices.getUserMedia({audio: true});
+      } else {
+        const displayStream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: true,
+        });
+        displayStream.getVideoTracks().forEach((track) => track.stop());
+        if (!displayStream.getAudioTracks().length) {
+          setAudioStatus(
+            'No audio track shared. Enable "Share audio" when picking a tab/screen.',
+          );
+          return;
+        }
+        mediaStream = displayStream;
+      }
+
+      const audioCtx = new AudioContext();
+      const sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.7;
+      sourceNode.connect(analyser);
+
+      const freqData = new Uint8Array(analyser.frequencyBinCount);
+      let prevLevels = new Array<number>(12).fill(0);
+
+      dispatch(updateShowKeyPainter(true));
+      setAudioRunning(true);
+      setAudioSourceLabel(source);
+      setAudioStatus(
+        liveRefs.current.customRgbSupport?.supported
+          ? 'Streaming live 12-band spectrum to QK61 V2 LEDs (~18 fps).'
+          : 'Previewing audio spectrum on 2D stage (connect USB QMK Studio FW for live LEDs).',
+      );
+
+      const intervalId = window.setInterval(() => {
+        analyser.getByteFrequencyData(freqData);
+        prevLevels = extractAudioBandLevels(freqData, prevLevels);
+        const frame = renderAudioSpectrumFrame(
+          prevLevels,
+          liveRefs.current.audioPalette,
+        );
+        dispatch(setPerKeyPattern(frame));
+
+        const {
+          isOffline: off,
+          customRgbSupport: sup,
+          keyboardApi: api,
+        } = liveRefs.current;
+        if (!off && sup?.supported && api && !streamInFlightRef.current) {
+          streamInFlightRef.current = true;
+          api.streamPerKeyRgb(frame).finally(() => {
+            streamInFlightRef.current = false;
+          });
+        }
+      }, 55);
+
+      const handleEnded = () => stopAudioVisualizer(true);
+      mediaStream.getAudioTracks().forEach((track) => {
+        track.addEventListener('ended', handleEnded);
+      });
+
+      audioCleanupRef.current = () => {
+        window.clearInterval(intervalId);
+        mediaStream.getTracks().forEach((track) => {
+          track.removeEventListener('ended', handleEnded);
+          track.stop();
+        });
+        sourceNode.disconnect();
+        audioCtx.close().catch(() => {});
+      };
+    } catch (err) {
+      setAudioStatus(
+        err instanceof Error ? err.message : 'Audio capture permission declined.',
+      );
+      setAudioRunning(false);
+      setAudioSourceLabel(null);
+    }
+  };
+
+  const formatTimer = (sec: number) => {
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  };
+
+  const handleStartPomodoro = () => {
+    stopAudioVisualizer(false);
+    dispatch(updateShowKeyPainter(true));
+    if (pomodoroPhase === 'idle' || pomodoroPhase === 'done') {
+      setPomodoroRemainingSec(pomodoroMinutes * 60);
+    }
+    setPomodoroPhase('focus');
+  };
+
+  const handleStopPomodoro = () => {
+    setPomodoroPhase('idle');
+    setPomodoroRemainingSec(pomodoroMinutes * 60);
+    dispatch(stopLiveRgbStreamOnDevice());
   };
 
   return (
@@ -1348,10 +1641,50 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
                 <StudioButton type="button" onClick={handleProbeFirmware}>
                   <span>Check Custom RGB FW</span>
                 </StudioButton>
-                {streamActive && (
+                <StudioButton
+                  type="button"
+                  disabled={flashBusy || isOffline || !studioTelemetry?.supported}
+                  $active={Boolean(studioTelemetry?.savedArtEnabled)}
+                  onClick={handleSavePatternToFlash}
+                  title="Store current 61-key pattern inside keyboard flash memory (0x1BC00) so it works unplugged/BLE/2.4G"
+                >
+                  <FontAwesomeIcon size="xs" icon={faFloppyDisk} />
+                  <span>
+                    {flashBusy ? 'Saving...' : 'Save Pattern to Keyboard Flash'}
+                  </span>
+                </StudioButton>
+                {studioTelemetry?.supported && (
+                  <>
+                    <StudioButton
+                      type="button"
+                      disabled={flashBusy}
+                      onClick={handleLoadPatternFromFlash}
+                    >
+                      <FontAwesomeIcon size="xs" icon={faDownload} />
+                      <span>Load Flash Art</span>
+                    </StudioButton>
+                    <StudioButton
+                      type="button"
+                      disabled={flashBusy}
+                      $active={studioTelemetry.savedArtEnabled}
+                      onClick={handleToggleFlashArt}
+                    >
+                      <span>
+                        {studioTelemetry.savedArtEnabled
+                          ? 'Disable Flash Art'
+                          : 'Re-enable Flash Art'}
+                      </span>
+                    </StudioButton>
+                  </>
+                )}
+                {(streamActive || audioRunning || pomodoroPhase !== 'idle') && (
                   <StudioButton
                     type="button"
-                    onClick={() => dispatch(stopPerKeyStreamOnDevice())}
+                    onClick={() => {
+                      stopAudioVisualizer(false);
+                      setPomodoroPhase('idle');
+                      dispatch(stopLiveRgbStreamOnDevice());
+                    }}
                   >
                     <FontAwesomeIcon size="xs" icon={faRotateLeft} />
                     <span>Restore Firmware Effect</span>
@@ -1373,6 +1706,135 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
               <span>{perKeyStatus}</span>
             </InfoNote>
           )}
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <FontAwesomeIcon
+                icon={faVolumeHigh}
+                style={{color: 'var(--color_accent-text, var(--color_accent))'}}
+              />
+              <span>Live Browser Modes · Audio Visualizer &amp; Pomodoro Bar</span>
+            </CardTitle>
+            <CardMeta>
+              {audioRunning
+                ? `Audio Live (${audioSourceLabel === 'mic' ? 'Mic' : 'System/Tab'})`
+                : pomodoroPhase === 'focus'
+                  ? `Focus ${formatTimer(pomodoroRemainingSec)}`
+                  : pomodoroPhase === 'done'
+                    ? 'Focus Complete · Heart'
+                    : 'USB SignalRGB Stream (0x24)'}
+            </CardMeta>
+          </CardHeader>
+
+          <DualGrid>
+            <div style={{display: 'flex', flexDirection: 'column', gap: 10}}>
+              <SliderLabel>
+                <span>12-Band Audio Spectrum (Keys as VU Bars)</span>
+              </SliderLabel>
+              <PillGroup>
+                {(['heart', 'neon', 'ocean'] as AudioPaletteId[]).map((pal) => (
+                  <StudioButton
+                    key={pal}
+                    type="button"
+                    $active={audioPalette === pal}
+                    onClick={() => setAudioPalette(pal)}
+                  >
+                    {pal === 'heart'
+                      ? 'Heart Rose'
+                      : pal === 'neon'
+                        ? 'Cyber Neon'
+                        : 'Ocean'}
+                  </StudioButton>
+                ))}
+              </PillGroup>
+              <PillGroup>
+                {!audioRunning ? (
+                  <>
+                    <StudioButton
+                      type="button"
+                      $active
+                      onClick={() => startAudioVisualizer('mic')}
+                    >
+                      <FontAwesomeIcon size="xs" icon={faMicrophone} />
+                      <span>Start Mic Visualizer</span>
+                    </StudioButton>
+                    <StudioButton
+                      type="button"
+                      onClick={() => startAudioVisualizer('tab')}
+                    >
+                      <FontAwesomeIcon size="xs" icon={faVolumeHigh} />
+                      <span>Start Tab/System Audio</span>
+                    </StudioButton>
+                  </>
+                ) : (
+                  <StudioButton
+                    type="button"
+                    $active
+                    onClick={() => stopAudioVisualizer(true)}
+                  >
+                    <FontAwesomeIcon size="xs" icon={faStop} />
+                    <span>Stop Audio Visualizer</span>
+                  </StudioButton>
+                )}
+              </PillGroup>
+              {audioStatus && <InfoNote>{audioStatus}</InfoNote>}
+            </div>
+
+            <div style={{display: 'flex', flexDirection: 'column', gap: 10}}>
+              <SliderLabel>
+                <span>Pomodoro Timer Bar (1–0 Number Row + Heart Reward)</span>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontVariantNumeric: 'tabular-nums',
+                    color: 'var(--color_accent-text, var(--color_accent))',
+                  }}
+                >
+                  {formatTimer(pomodoroRemainingSec)}
+                </span>
+              </SliderLabel>
+              <PillGroup>
+                {[1, 15, 25, 45].map((mins) => (
+                  <StudioButton
+                    key={mins}
+                    type="button"
+                    $active={pomodoroMinutes === mins}
+                    onClick={() => {
+                      setPomodoroMinutes(mins);
+                      if (pomodoroPhase === 'idle') {
+                        setPomodoroRemainingSec(mins * 60);
+                      }
+                    }}
+                  >
+                    {mins}m
+                  </StudioButton>
+                ))}
+              </PillGroup>
+              <PillGroup>
+                {pomodoroPhase === 'idle' ? (
+                  <StudioButton
+                    type="button"
+                    $active
+                    onClick={handleStartPomodoro}
+                  >
+                    <FontAwesomeIcon size="xs" icon={faPlay} />
+                    <span>Start Focus Bar</span>
+                  </StudioButton>
+                ) : (
+                  <StudioButton
+                    type="button"
+                    $active
+                    onClick={handleStopPomodoro}
+                  >
+                    <FontAwesomeIcon size="xs" icon={faClock} />
+                    <span>Stop &amp; Restore RGB</span>
+                  </StudioButton>
+                )}
+              </PillGroup>
+            </div>
+          </DualGrid>
         </Card>
 
         <InfoNote>

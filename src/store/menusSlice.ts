@@ -14,6 +14,7 @@ import {
 } from 'src/components/panes/configure-panes/custom/menu-generator';
 import {
   KeyboardAPI,
+  type StudioHardwareTelemetry,
   UISyncCustomMenuCommandTarget,
   UISyncRequest,
   UISyncRequestType,
@@ -58,6 +59,7 @@ type MenusState = {
   perKeyBrushColor: RgbTuple;
   perKeyStreamActive: boolean;
   customRgbSupportMap: Record<string, CustomRgbSupport>;
+  studioTelemetryMap: Record<string, StudioHardwareTelemetry | null>;
 };
 
 type PendingCustomMenuSync = {
@@ -75,6 +77,7 @@ const initialState: MenusState = {
   perKeyBrushColor: [255, 38, 118],
   perKeyStreamActive: false,
   customRgbSupportMap: {},
+  studioTelemetryMap: {},
 };
 
 const menusSlice = createSlice({
@@ -96,6 +99,16 @@ const menusSlice = createSlice({
     ) => {
       const {devicePath, ...info} = action.payload;
       state.customRgbSupportMap[devicePath] = info;
+    },
+    setStudioTelemetry: (
+      state,
+      action: PayloadAction<{
+        devicePath: string;
+        telemetry: StudioHardwareTelemetry | null;
+      }>,
+    ) => {
+      const {devicePath, telemetry} = action.payload;
+      state.studioTelemetryMap[devicePath] = telemetry;
     },
     updateSelectedCustomMenuData: (
       state,
@@ -122,11 +135,134 @@ export const {
   setPerKeyBrushColor,
   setPerKeyStreamActive,
   setCustomRgbSupport,
+  setStudioTelemetry,
   updateSelectedCustomMenuData,
   updateCustomMenuData,
 } = menusSlice.actions;
 
 export default menusSlice.reducer;
+
+export const fetchStudioTelemetry =
+  (): AppThunk<Promise<StudioHardwareTelemetry | null>> =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return null;
+    }
+    try {
+      const telemetry = await api.getStudioTelemetry();
+      dispatch(setStudioTelemetry({devicePath: device.path, telemetry}));
+      return telemetry;
+    } catch {
+      dispatch(setStudioTelemetry({devicePath: device.path, telemetry: null}));
+      return null;
+    }
+  };
+
+export const setStudioHardwareOption =
+  (patch: {
+    nkro?: boolean;
+    winLock?: boolean;
+    macMode?: boolean;
+    rgbIdleMinutes?: number;
+  }): AppThunk<Promise<StudioHardwareTelemetry | null>> =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return null;
+    }
+    if (patch.nkro !== undefined) {
+      await api.setStudioNkro(patch.nkro);
+    }
+    if (patch.macMode !== undefined) {
+      await api.setStudioMacWinMode(patch.macMode);
+    }
+    if (patch.winLock !== undefined) {
+      await api.setStudioWinLock(patch.winLock);
+    }
+    if (patch.rgbIdleMinutes !== undefined) {
+      await api.setStudioRgbIdleMinutes(patch.rgbIdleMinutes);
+    }
+    return dispatch(fetchStudioTelemetry());
+  };
+
+export const savePerKeyPatternToFlash =
+  (pattern: RgbTuple[]): AppThunk<Promise<boolean>> =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return false;
+    }
+    const ok = await api.savePerKeyArtToFlash(pattern);
+    if (ok) {
+      dispatch(setPerKeyStreamActive(false));
+      await dispatch(fetchStudioTelemetry());
+    }
+    return ok;
+  };
+
+export const toggleSavedFlashArtOnDevice =
+  (enable: boolean): AppThunk<Promise<boolean>> =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return false;
+    }
+    const ok = await api.toggleSavedPerKeyFlashArt(enable);
+    if (ok) {
+      dispatch(setPerKeyStreamActive(false));
+      await dispatch(fetchStudioTelemetry());
+      await dispatch(syncCustomMenuValues());
+    }
+    return ok;
+  };
+
+export const loadSavedFlashArtFromDevice =
+  (): AppThunk<Promise<RgbTuple[] | null>> =>
+  async (_, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return null;
+    }
+    return api.getSavedPerKeyArtFromFlash();
+  };
+
+export const stopLiveRgbStreamOnDevice =
+  (): AppThunk<Promise<void>> =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    dispatch(setPerKeyStreamActive(false));
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return;
+    }
+    await api.stopLiveRgbStream();
+    await dispatch(fetchStudioTelemetry());
+    await dispatch(syncCustomMenuValues());
+  };
+
+export const triggerStudioBootloader =
+  (): AppThunk<Promise<boolean>> =>
+  async (_, getState) => {
+    const state = getState();
+    const device = getSelectedConnectedDevice(state);
+    const api = getSelectedKeyboardAPI(state);
+    if (!device || isOfflineDevicePath(device.path) || !api) {
+      return false;
+    }
+    return api.enterStudioBootloader();
+  };
 
 export const updateCustomMenuValue =
   (command: string, ...rest: number[]): AppThunk =>
@@ -677,6 +813,12 @@ export const getSelectedCustomRgbSupport = createSelector(
   (state: RootState) => state.menus.customRgbSupportMap,
   getSelectedDevicePath,
   (map, path) => (path ? map[path] : undefined),
+);
+
+export const getSelectedStudioTelemetry = createSelector(
+  (state: RootState) => state.menus.studioTelemetryMap,
+  getSelectedDevicePath,
+  (map, path) => (path ? map[path] ?? null : null),
 );
 
 export const getCustomMenuDataMap = (state: RootState) =>

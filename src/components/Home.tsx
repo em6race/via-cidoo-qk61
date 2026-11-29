@@ -143,17 +143,17 @@ export const Home: React.FC<HomeProps> = (props) => {
             color="var(--color_error)"
           />
         </UsbErrorIcon>
-        <UsbErrorHeading>{t('USB Detection Error')}</UsbErrorHeading>
+        <UsbErrorHeading>Потрібен HTTPS або підтримуваний браузер (WebHID)</UsbErrorHeading>
         <p>
-          Looks like there was a problem getting USB detection working. Right
-          now, we only support{' '}
+          WebHID працює лише у Chrome або Edge через захищене з’єднання{' '}
+          <strong>HTTPS</strong> (або <code>localhost</code>). Переконайтеся, що
+          відкрили сторінку по <code>https://</code> у Chrome / Edge.{' '}
           <UsbErrorWebHIDLink
             href="https://caniuse.com/?search=webhid"
             target="_blank"
           >
-            browsers that have WebHID enabled
+            Сумісність WebHID
           </UsbErrorWebHIDLink>
-          , so make sure yours is compatible before trying again.
         </p>
       </UsbError>
     </ErrorHome>

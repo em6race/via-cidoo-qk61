@@ -83,9 +83,9 @@ if (Test-Path $ArmSizeExe) {
 }
 
 $BinBytes = [System.IO.File]::ReadAllBytes($BuiltBin)
-$MaxFlashBeforeEeprom = 0x1C000 # EEPROM starts at 0x1C000 on ES32FS026
-if ($BinBytes.Length -ge $MaxFlashBeforeEeprom) {
-    throw "Firmware binary size ($($BinBytes.Length) bytes) exceeds safe ES32FS026 limit ($MaxFlashBeforeEeprom bytes)!"
+$MaxSafeAppBytes = 0x19400 # Keep below persistent Studio Flash page (0x1BC00 - 0x2800 bootloader remap)
+if ($BinBytes.Length -ge $MaxSafeAppBytes) {
+    throw "Firmware binary size ($($BinBytes.Length) bytes) exceeds safe ES32FS026 limit before Studio Flash page ($MaxSafeAppBytes bytes)!"
 }
 
 $StackPtr = [BitConverter]::ToUInt32($BinBytes, 0)
