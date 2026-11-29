@@ -39,10 +39,10 @@ export type StudioMetadata = {
 const STORAGE_KEY = 'cidoo_qk61_studio_meta_v1';
 
 export const DEFAULT_LAYER_NAMES: Record<number, string> = {
-  0: 'Base',
-  1: 'Fn',
-  2: 'Mac',
-  3: 'Custom',
+  0: 'Win Base',
+  1: 'Mac Base',
+  2: 'Win Fn',
+  3: 'Mac Fn',
 };
 
 const DEFAULT_STUDIO_META: StudioMetadata = {
@@ -87,11 +87,17 @@ export function loadStudioMetadata(): StudioMetadata {
       };
     }
     const parsed = JSON.parse(raw) as Partial<StudioMetadata>;
+    const legacyNames =
+      parsed.layerNames?.[0] === 'Base' &&
+      parsed.layerNames?.[1] === 'Fn' &&
+      parsed.layerNames?.[2] === 'Mac';
     return {
-      layerNames: {
-        ...DEFAULT_LAYER_NAMES,
-        ...(parsed.layerNames || {}),
-      },
+      layerNames: legacyNames
+        ? {...DEFAULT_LAYER_NAMES}
+        : {
+            ...DEFAULT_LAYER_NAMES,
+            ...(parsed.layerNames || {}),
+          },
       macroMeta: parsed.macroMeta || {},
       lightingScenes: Array.isArray(parsed.lightingScenes)
         ? parsed.lightingScenes

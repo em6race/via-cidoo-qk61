@@ -484,6 +484,11 @@ export const getLabel = (
       '';
     tooltipLabel =
       getLabelForByte(keycodeByte, 700, basicKeyToByte, byteToKey, keycodeLUT) ?? '';
+    if (label === 'MO(2)' || label === 'MO(3)') {
+      tooltipLabel =
+        label === 'MO(2)' ? 'Fn · Win Fn Layer (MO(2))' : 'Fn · Mac Fn Layer (MO(3))';
+      label = 'Fn';
+    }
   }
   let macroExpression: string | undefined;
   if (isMacroKeycodeByte(keycodeByte, basicKeyToByte)) {

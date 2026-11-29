@@ -29,20 +29,21 @@ export type OfflineDraft = {
   updatedAt: number;
 };
 
-const OFFLINE_DRAFT_STORAGE_KEY = 'cidoo_qk61_offline_draft_v1';
+const OFFLINE_DRAFT_STORAGE_KEY = 'cidoo_qk61_offline_draft_v2';
 
 // Keycodes mapped in order of CIDOO_QK61_V2_VIA_DEFINITION.layouts.keys (61 keys)
+// Matches real CIDOO QK61 V2 hardware EEPROM layers: L0=Win, L1=Mac, L2=Win Fn, L3=Mac Fn
 const LAYER_0_CODES = [
   // Row 0 (14 keys)
-  'KC_ESC', 'KC_1', 'KC_2', 'KC_3', 'KC_4', 'KC_5', 'KC_6', 'KC_7', 'KC_8', 'KC_9', 'KC_0', 'KC_MINS', 'KC_EQL', 'KC_BSPC',
+  'KC_GESC', 'KC_1', 'KC_2', 'KC_3', 'KC_4', 'KC_5', 'KC_6', 'KC_7', 'KC_8', 'KC_9', 'KC_0', 'KC_MINS', 'KC_EQL', 'KC_BSPC',
   // Row 1 (14 keys)
   'KC_TAB', 'KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_LBRC', 'KC_RBRC', 'KC_BSLS',
   // Row 2 (13 keys)
   'KC_CAPS', 'KC_A', 'KC_S', 'KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_ENT',
   // Row 3 (12 keys)
   'KC_LSFT', 'KC_Z', 'KC_X', 'KC_C', 'KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_RSFT',
-  // Row 4 (8 keys)
-  'KC_LCTL', 'KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_RALT', 'MO(1)', 'KC_APP', 'KC_RCTL',
+  // Row 4 (8 keys): LCtl, LWin, LAlt, Space, RAlt, RApp, RCtl, Fn (MO(2) last)
+  'KC_LCTL', 'KC_LGUI', 'KC_LALT', 'KC_SPC', 'KC_RALT', 'KC_APP', 'KC_RCTL', 'MO(2)',
 ];
 
 export const QK61_TEST_KEYCODES: number[] = LAYER_0_CODES.map((code) =>
@@ -50,28 +51,40 @@ export const QK61_TEST_KEYCODES: number[] = LAYER_0_CODES.map((code) =>
 );
 
 const LAYER_1_CODES = [
-  // Row 0
-  'KC_GRV', 'KC_F1', 'KC_F2', 'KC_F3', 'KC_F4', 'KC_F5', 'KC_F6', 'KC_F7', 'KC_F8', 'KC_F9', 'KC_F10', 'KC_F11', 'KC_F12', 'KC_DEL',
-  // Row 1
-  'KC_TRNS', 'CUSTOM(1)', 'CUSTOM(2)', 'CUSTOM(3)', 'CUSTOM(0)', 'KC_PSCR', 'KC_SLCK', 'KC_PAUS', 'KC_UP', 'KC_TRNS', 'KC_TRNS', 'KC_VOLD', 'KC_VOLU', 'KC_MUTE',
-  // Row 2
-  'KC_TRNS', 'KC_TRNS', 'KC_TRNS', 'KC_TRNS', 'KC_TRNS', 'KC_INS', 'KC_HOME', 'KC_LEFT', 'KC_DOWN', 'KC_RGHT', 'KC_PGUP', 'KC_PGDN', 'KC_TRNS',
-  // Row 3
-  'KC_TRNS', 'RM_TOGG', 'RM_NEXT', 'RM_HUEU', 'RM_SATU', 'RM_VALU', 'RM_VALD', 'KC_END', 'KC_MPRV', 'KC_MPLY', 'KC_MNXT', 'KC_TRNS',
-  // Row 4
-  'KC_TRNS', 'CUSTOM(6)', 'KC_TRNS', 'KC_TRNS', 'KC_TRNS', 'KC_TRNS', 'CUSTOM(10)', 'CUSTOM(5)',
-];
-
-const LAYER_2_CODES = [
   // Mac Base Layer
-  'KC_ESC', 'KC_1', 'KC_2', 'KC_3', 'KC_4', 'KC_5', 'KC_6', 'KC_7', 'KC_8', 'KC_9', 'KC_0', 'KC_MINS', 'KC_EQL', 'KC_BSPC',
+  'KC_GESC', 'KC_1', 'KC_2', 'KC_3', 'KC_4', 'KC_5', 'KC_6', 'KC_7', 'KC_8', 'KC_9', 'KC_0', 'KC_MINS', 'KC_EQL', 'KC_BSPC',
   'KC_TAB', 'KC_Q', 'KC_W', 'KC_E', 'KC_R', 'KC_T', 'KC_Y', 'KC_U', 'KC_I', 'KC_O', 'KC_P', 'KC_LBRC', 'KC_RBRC', 'KC_BSLS',
   'KC_CAPS', 'KC_A', 'KC_S', 'KC_D', 'KC_F', 'KC_G', 'KC_H', 'KC_J', 'KC_K', 'KC_L', 'KC_SCLN', 'KC_QUOT', 'KC_ENT',
   'KC_LSFT', 'KC_Z', 'KC_X', 'KC_C', 'KC_V', 'KC_B', 'KC_N', 'KC_M', 'KC_COMM', 'KC_DOT', 'KC_SLSH', 'KC_RSFT',
-  'KC_LCTL', 'KC_LALT', 'KC_LGUI', 'KC_SPC', 'KC_RGUI', 'MO(3)', 'KC_RALT', 'KC_RCTL',
+  // Row 4: LCtl, LAlt, LGui, Space, RGui, RApp, RCtl, Fn (MO(3) last)
+  'KC_LCTL', 'KC_LALT', 'KC_LGUI', 'KC_SPC', 'KC_RGUI', 'KC_APP', 'KC_RCTL', 'MO(3)',
 ];
 
-const LAYER_3_CODES = LAYER_1_CODES;
+const LAYER_2_CODES = [
+  // Row 0: Win Fn Layer
+  'KC_GRV', 'KC_F1', 'KC_F2', 'KC_F3', 'KC_F4', 'KC_F5', 'KC_F6', 'KC_F7', 'KC_F8', 'KC_F9', 'KC_F10', 'KC_F11', 'KC_F12', 'QK_CLEAR_EEPROM',
+  // Row 1: BLE1..3, 2.4G, RGB Speed/Mode
+  'KC_TAB', 'CUSTOM(1)', 'CUSTOM(2)', 'CUSTOM(3)', 'CUSTOM(0)', 'KC_PSCR', 'KC_SLCK', 'KC_PAUS', 'KC_I', 'KC_O', 'KC_P', 'RGB_SPD', 'RGB_SPI', 'RGB_MOD',
+  // Row 2: TO(0)=Win, TO(1)=Mac, RGB Hue
+  'KC_CAPS', 'TO(0)', 'TO(1)', 'KC_D', 'KC_F', 'KC_INS', 'KC_HOME', 'KC_PGUP', 'KC_K', 'KC_L', 'RGB_HUD', 'RGB_HUI', 'KC_ENT',
+  // Row 3: Logo/RGB controls, Arrows Up, Batt
+  'KC_LSFT', 'CUSTOM(10)', 'CUSTOM(11)', 'RM_SATD', 'RM_SATU', 'KC_DEL', 'KC_END', 'KC_PGDN', 'RM_VALD', 'RM_VALU', 'KC_UP', 'CUSTOM(5)',
+  // Row 4: WinLock, RGB Toggle, Left/Down/Right Arrows
+  'KC_LCTL', 'CUSTOM(6)', 'KC_LALT', 'RM_TOGG', 'KC_LEFT', 'KC_DOWN', 'KC_RGHT', 'KC_NO',
+];
+
+const LAYER_3_CODES = [
+  // Row 0: Mac Fn Layer
+  'KC_GRV', 'KC_BRID', 'KC_BRIU', 'KC_MCTL', 'KC_LPAD', 'KC_5', 'KC_6', 'KC_MPRV', 'KC_MPLY', 'KC_MNXT', 'KC_MUTE', 'KC_VOLD', 'KC_VOLU', 'QK_CLEAR_EEPROM',
+  // Row 1
+  'KC_TAB', 'CUSTOM(1)', 'CUSTOM(2)', 'CUSTOM(3)', 'CUSTOM(0)', 'KC_PSCR', 'KC_SLCK', 'KC_PAUS', 'KC_I', 'KC_O', 'KC_P', 'RGB_SPD', 'RGB_SPI', 'RGB_MOD',
+  // Row 2
+  'KC_CAPS', 'TO(0)', 'TO(1)', 'KC_D', 'KC_F', 'KC_INS', 'KC_HOME', 'KC_PGUP', 'KC_K', 'KC_PGUP', 'RGB_HUD', 'RGB_HUI', 'KC_ENT',
+  // Row 3
+  'KC_LSFT', 'CUSTOM(10)', 'CUSTOM(11)', 'RM_SATD', 'RM_SATU', 'KC_DEL', 'KC_END', 'KC_PGDN', 'RM_VALD', 'RM_VALU', 'KC_UP', 'CUSTOM(5)',
+  // Row 4
+  'KC_LCTL', 'KC_LALT', 'KC_LGUI', 'RM_TOGG', 'KC_LEFT', 'KC_DOWN', 'KC_RGHT', 'KC_NO',
+];
 
 function buildMatrixFromKeyList(codes: string[]): number[] {
   const {rows, cols} = CIDOO_QK61_V2_VIA_DEFINITION.matrix;
