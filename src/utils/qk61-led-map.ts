@@ -80,7 +80,7 @@ export function buildHeartPattern(): RgbTuple[] {
       4, 5, 8, 9, // Row 0 top lobes (keys 4, 5 & 8, 9; gap at 6, 7)
       17, 18, 22, 23, // Row 1 sides (E, R, I, O)
       31, 32, 35, 36, // Row 2 taper (D, F, J, K)
-      44, 45, 46, // Row 3 point (V, B, N)
+      45, 46, 47, // Row 3 point (V, B, N)
     ],
     outerHeart,
   );
