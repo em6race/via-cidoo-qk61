@@ -488,6 +488,8 @@ export const getLabel = (
       tooltipLabel =
         label === 'MO(2)' ? 'Fn · Win Fn Layer (MO(2))' : 'Fn · Mac Fn Layer (MO(3))';
       label = 'Fn';
+    } else if (keycodeByte === 0x7e40) {
+      tooltipLabel = 'FACEIT Snap Tap (SOCD · Last Input Priority)';
     }
   }
   let macroExpression: string | undefined;

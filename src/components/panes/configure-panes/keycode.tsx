@@ -377,6 +377,12 @@ export const KeycodePane: FC = () => {
         selectedDefinition.customKeycodes.forEach((keycode, idx) => {
           allKeycodes.push({...keycode, code: `CUSTOM(${idx})`});
         });
+        allKeycodes.push({
+          name: 'Snap Tap',
+          code: 'ST_SNAP',
+          shortName: 'SNAP',
+          title: 'Toggle FACEIT Snap Tap (SOCD · Last Input Priority)',
+        });
       } else {
         allKeycodes.push(...menu.keycodes);
       }
@@ -557,6 +563,12 @@ export const KeycodePane: FC = () => {
                 ...keycode,
                 code: `CUSTOM(${idx})`,
               });
+            })}
+            {renderKeycode({
+              name: 'Snap Tap',
+              code: 'ST_SNAP',
+              shortName: 'SNAP',
+              title: 'Toggle FACEIT Snap Tap (SOCD · Last Input Priority)',
             })}
           </KeycodeList>
         );

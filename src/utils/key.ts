@@ -1185,6 +1185,12 @@ export function getKeycodes(numMacros = 16): IKeycodeMenu[] {
         {name: 'CUSTOM(13)', code: 'CUSTOM(13)', title: 'Custom Keycode 13'},
         {name: 'CUSTOM(14)', code: 'CUSTOM(14)', title: 'Custom Keycode 14'},
         {name: 'CUSTOM(15)', code: 'CUSTOM(15)', title: 'Custom Keycode 15'},
+        {
+          name: 'Snap Tap',
+          code: 'ST_SNAP',
+          shortName: 'SNAP',
+          title: 'Toggle FACEIT Snap Tap (SOCD · Last Input Priority)',
+        },
       ],
     },
   ];

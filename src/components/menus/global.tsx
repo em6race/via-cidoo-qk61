@@ -20,7 +20,11 @@ import {
   faSquare,
   faSun,
 } from '@fortawesome/free-solid-svg-icons';
-import {getSelectedStudioTelemetry} from 'src/store/menusSlice';
+import {
+  fetchStudioTelemetry,
+  getSelectedStudioTelemetry,
+  setStudioHardwareOption,
+} from 'src/store/menusSlice';
 import {getIsOfflineDeviceSelected} from 'src/store/devicesSlice';
 import {getSelectedDefinition} from 'src/store/definitionsSlice';
 import {requestConnectKeyboard} from 'src/store/devicesThunks';
@@ -202,8 +206,26 @@ export const UnconnectedGlobalMenu = () => {
   const isOffline = useAppSelector(getIsOfflineDeviceSelected);
   const selectedDefinition = useAppSelector(getSelectedDefinition);
   const [serverProtected, setServerProtected] = useState(false);
+  const [snapTapBusy, setSnapTapBusy] = useState(false);
 
   const [location] = useLocation();
+
+  useEffect(() => {
+    if (isOffline || !studioTelemetry?.supported) {
+      return;
+    }
+    const refreshTelemetry = () => {
+      if (document.visibilityState === 'visible') {
+        dispatch(fetchStudioTelemetry());
+      }
+    };
+    window.addEventListener('focus', refreshTelemetry);
+    document.addEventListener('visibilitychange', refreshTelemetry);
+    return () => {
+      window.removeEventListener('focus', refreshTelemetry);
+      document.removeEventListener('visibilitychange', refreshTelemetry);
+    };
+  }, [dispatch, isOffline, studioTelemetry?.supported]);
 
   useEffect(() => {
     let active = true;
@@ -276,6 +298,56 @@ export const UnconnectedGlobalMenu = () => {
               style={{color: 'var(--color_accent-text, var(--color_accent))'}}
             />
             <span>Прив’язати</span>
+          </UtilityButton>
+        )}
+        {!isOffline && studioTelemetry?.supported && studioTelemetry.snapTapSupported && (
+          <UtilityButton
+            type="button"
+            disabled={snapTapBusy}
+            onClick={async () => {
+              setSnapTapBusy(true);
+              try {
+                await dispatch(
+                  setStudioHardwareOption({
+                    snapTapEnabled: !studioTelemetry.snapTapEnabled,
+                  }),
+                );
+              } finally {
+                setSnapTapBusy(false);
+              }
+            }}
+            style={
+              studioTelemetry.snapTapEnabled
+                ? {
+                    borderColor: `rgb(${studioTelemetry.snapTapColor.join(',')})`,
+                    background: `rgba(${studioTelemetry.snapTapColor.join(',')}, 0.14)`,
+                    color: 'var(--color_label-highlighted)',
+                  }
+                : undefined
+            }
+            title={
+              studioTelemetry.snapTapEnabled
+                ? 'FACEIT Snap Tap активний (натисніть для перемикання у Premier/Звичайний режим · або FN + P)'
+                : 'Premier / Звичайний режим (Snap Tap вимкнено · натисніть для увімкнення FACEIT режиму або FN + P)'
+            }
+            aria-label="Toggle FACEIT Snap Tap mode"
+          >
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: studioTelemetry.snapTapEnabled
+                  ? `rgb(${studioTelemetry.snapTapColor.join(',')})`
+                  : '#64748b',
+                boxShadow: studioTelemetry.snapTapEnabled
+                  ? `0 0 8px rgba(${studioTelemetry.snapTapColor.join(',')}, 0.75)`
+                  : 'none',
+              }}
+            />
+            <span>
+              {studioTelemetry.snapTapEnabled ? 'FACEIT · SNAP' : 'Premier'}
+            </span>
           </UtilityButton>
         )}
         {!isOffline && studioTelemetry?.supported && (

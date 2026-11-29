@@ -223,6 +223,8 @@ const enum StudioValueId {
   GET_ART_CHUNK = 0x07,
   ART_COMMIT = 0x08,
   LIVE_SYNC = 0x09,
+  SNAP_TAP = 0x0a,
+  SNAP_TAP_COLOR = 0x0b,
   BOOTLOADER = 0x7e,
 }
 
@@ -244,6 +246,10 @@ export interface StudioHardwareTelemetry {
   logoOn: boolean;
   logoBrightness: number;
   idleSleeping: boolean;
+  snapTapSupported: boolean;
+  snapTapEnabled: boolean;
+  snapTapAxes: number; // bit 0 = A/D, bit 1 = W/S (default 3)
+  snapTapColor: [number, number, number];
 }
 
 export class KeyboardAPI {
@@ -607,6 +613,7 @@ export class KeyboardAPI {
       ) {
         return null;
       }
+      const snapTapSupported = (res[25] ?? 0) >= 1;
       return {
         supported: true,
         batteryPct: res[4] ?? 0,
@@ -625,6 +632,13 @@ export class KeyboardAPI {
         logoOn: Boolean(res[17]),
         logoBrightness: res[18] ?? 0,
         idleSleeping: Boolean(res[19]),
+        snapTapSupported,
+        snapTapEnabled: snapTapSupported ? Boolean(res[20]) : false,
+        snapTapAxes:
+          snapTapSupported && (res[21] ?? 0) > 0 ? res[21] & 0x03 : 0x03,
+        snapTapColor: snapTapSupported
+          ? [res[22] ?? 255, res[23] ?? 68, res[24] ?? 0]
+          : [255, 68, 0],
       };
     } catch {
       return null;
@@ -670,6 +684,46 @@ export class KeyboardAPI {
       false,
     );
     return res[0] === APICommand.CUSTOM_MENU_SET_VALUE ? (res[3] ?? clamped) : clamped;
+  }
+
+  async setStudioSnapTap(
+    enabled: boolean,
+    axesMask?: number,
+  ): Promise<{enabled: boolean; axes: number}> {
+    const reqAxes = axesMask !== undefined ? axesMask & 0x03 : 0;
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [STUDIO_CHANNEL, StudioValueId.SNAP_TAP, enabled ? 1 : 0, reqAxes],
+      'STUDIO_SNAP_TAP',
+      false,
+    );
+    return {
+      enabled:
+        res[0] === APICommand.CUSTOM_MENU_SET_VALUE ? Boolean(res[3]) : enabled,
+      axes:
+        res[0] === APICommand.CUSTOM_MENU_SET_VALUE && (res[4] ?? 0) > 0
+          ? res[4] & 0x03
+          : reqAxes || 0x03,
+    };
+  }
+
+  async setStudioSnapTapColor(
+    rgb: [number, number, number],
+  ): Promise<boolean> {
+    const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+    const res = await this.hidCommand(
+      APICommand.CUSTOM_MENU_SET_VALUE,
+      [
+        STUDIO_CHANNEL,
+        StudioValueId.SNAP_TAP_COLOR,
+        clamp(rgb[0]),
+        clamp(rgb[1]),
+        clamp(rgb[2]),
+      ],
+      'STUDIO_SNAP_TAP_COLOR',
+      false,
+    );
+    return res[0] === APICommand.CUSTOM_MENU_SET_VALUE;
   }
 
   async savePerKeyArtToFlash(leds: [number, number, number][]): Promise<boolean> {

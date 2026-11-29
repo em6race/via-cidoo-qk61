@@ -208,6 +208,16 @@ export const CIDOO_QK61_V2_CUSTOM_KEYCODES: Qk61CustomKeycodeDoc[] = [
     descriptionUk: 'Уповільнити анімацію підсвічування логотипу.',
     category: 'logo',
   },
+  {
+    shortName: 'ST_SNAP',
+    label: 'SNAP',
+    title: 'Toggle FACEIT Snap Tap (SOCD · Last Input Priority)',
+    descriptionEn:
+      'Studio v3 keycode (default FN + P): toggles W/S & A/D Snap Tap (SOCD) and turns only the Logo/Side LED panel orange while active. Always boots OFF (Normal/Premier mode).',
+    descriptionUk:
+      'Кейкод Studio v3 (за замовчуванням FN + P): перемикає Snap Tap (W/S і A/D, Last Input Priority) і підсвічує бічну Logo LED-панельку помаранчевим під час активності. Завжди стартує у звичайному режимі (OFF).',
+    category: 'system',
+  },
 ];
 
 export const CIDOO_QK61_V2_PROFILE = {

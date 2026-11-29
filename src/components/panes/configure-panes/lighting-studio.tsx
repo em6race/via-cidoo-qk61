@@ -970,8 +970,10 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
     setPerKeyStatus(
       res.supported
         ? tel?.supported
-          ? `Studio v2 QMK active (${res.totalLeds} LEDs) + Flash Persistence ready!`
-          : `Studio v1 QMK active (${res.totalLeds} LEDs). Flash v2 from Firmware tab for Flash Persistence.`
+          ? tel.snapTapSupported
+            ? `Studio v3 QMK active (${res.totalLeds} LEDs) + Flash Art + FACEIT Snap Tap ready!`
+            : `Studio v2 QMK active (${res.totalLeds} LEDs) + Flash Persistence ready.`
+          : `Studio v1 QMK active (${res.totalLeds} LEDs). Flash Studio firmware from Firmware tab for Flash Persistence.`
         : 'Stock VIA firmware detected: Channels 2 & 3 only (SignalRGB 0x21 returned 0xFF).',
     );
   };
@@ -983,7 +985,7 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
     }
     if (!studioTelemetry?.supported) {
       setPerKeyStatus(
-        'Persistent Flash Art requires Studio v2 firmware (0x53524702). Update from Firmware tab.',
+        'Persistent Flash Art requires Studio QMK firmware (0x53524703). Update from Firmware tab.',
       );
       return;
     }
@@ -1451,6 +1453,39 @@ export const LightingStudioPane: React.FC<{viaMenu: VIAMenu}> = ({viaMenu}) => {
                 Match Backlight
               </StudioButton>
             </CardHeader>
+
+            <div
+              style={{
+                padding: '8px 10px',
+                borderRadius: 8,
+                border: '1px solid var(--border_color_cell)',
+                background: studioTelemetry?.snapTapEnabled
+                  ? `rgba(${studioTelemetry.snapTapColor.join(',')}, 0.12)`
+                  : 'rgba(148, 163, 184, 0.08)',
+                fontSize: 12,
+                lineHeight: 1.45,
+                color: 'var(--color_label)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <span>
+                {studioTelemetry?.snapTapEnabled ? (
+                  <>
+                    <strong style={{color: `rgb(${studioTelemetry.snapTapColor.join(',')})`}}>
+                      FACEIT Snap Tap (FN + P)
+                    </strong>{' '}
+                    активний — бічна Logo-панель тимчасово показує колір-індикатор. Налаштування нижче зберігаються як ваш базовий стиль після вимкнення (Premier).
+                  </>
+                ) : (
+                  <>
+                    Це ваш <strong>базовий режим</strong> бічної Logo-панельки (Premier / звичайна гра). Коли вмикаєте <strong>FACEIT Snap Tap (FN + P)</strong>, вона тимчасово горітиме помаранчевим (можна змінити у вкладці Firmware), а після вимкнення автоматично повернеться сюди.
+                  </>
+                )}
+              </span>
+            </div>
 
             <div>
               <SliderLabel style={{marginBottom: 8}}>

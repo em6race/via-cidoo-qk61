@@ -193,6 +193,16 @@ const SHORTCUTS: ShortcutEntry[] = [
     actionUk: 'Блокування / розблокування клавіші Windows',
     actionEn: 'Lock / Unlock Windows Key',
   },
+  {
+    keys: ['FN', 'P'],
+    category: 'system',
+    actionUk: 'Перемкнути FACEIT Snap Tap ↔ Premier / Звичайний режим (SOCD W/S + A/D)',
+    actionEn: 'Toggle FACEIT Snap Tap ↔ Normal / Premier Mode (SOCD W/S + A/D)',
+    noteUk:
+      'Працює автономно по Bluetooth, 2.4G і USB. У режимі FACEIT бічна Logo-панелька світиться помаранчевим (налаштовується у Firmware); при вимкненні повертається ваш стандартний Logo LED. Після перезавантаження клавіатури завжди стартує у звичайному режимі (OFF).',
+    noteEn:
+      'Works autonomously over Bluetooth, 2.4G, and USB. While active, only the side Logo LED panel turns solid orange (customizable in Firmware), restoring your saved Logo LED settings when turned off. Always boots OFF (Normal/Premier) after power-on.',
+  },
   // RGB & Logo
   {
     keys: ['FN', 'Backspace'],

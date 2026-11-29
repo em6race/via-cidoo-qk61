@@ -167,6 +167,9 @@ export const setStudioHardwareOption =
     winLock?: boolean;
     macMode?: boolean;
     rgbIdleMinutes?: number;
+    snapTapEnabled?: boolean;
+    snapTapAxes?: number;
+    snapTapColor?: [number, number, number];
   }): AppThunk<Promise<StudioHardwareTelemetry | null>> =>
   async (dispatch, getState) => {
     const state = getState();
@@ -186,6 +189,17 @@ export const setStudioHardwareOption =
     }
     if (patch.rgbIdleMinutes !== undefined) {
       await api.setStudioRgbIdleMinutes(patch.rgbIdleMinutes);
+    }
+    if (patch.snapTapColor !== undefined) {
+      await api.setStudioSnapTapColor(patch.snapTapColor);
+    }
+    if (patch.snapTapEnabled !== undefined || patch.snapTapAxes !== undefined) {
+      const current = getSelectedStudioTelemetry(state);
+      const nextEnabled =
+        patch.snapTapEnabled !== undefined
+          ? patch.snapTapEnabled
+          : Boolean(current?.snapTapEnabled);
+      await api.setStudioSnapTap(nextEnabled, patch.snapTapAxes);
     }
     return dispatch(fetchStudioTelemetry());
   };

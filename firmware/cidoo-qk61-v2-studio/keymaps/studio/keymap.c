@@ -15,6 +15,12 @@ enum qk_layers {
     _MAC_ADJUST,
 };
 
+enum studio_keycodes {
+    ST_SNAP = SAFE_RANGE,
+};
+
+_Static_assert(ST_SNAP == 0x7E40, "ST_SNAP must match VIA custom keycode 0x7E40");
+
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [_WIN] = LAYOUT_tkl_ansi(
         QK_GESC, KC_1,     KC_2,     KC_3,      KC_4,      KC_5,     KC_6,     KC_7,    KC_8,     KC_9,     KC_0,     KC_MINS,  KC_EQL,   KC_BSPC,
@@ -32,14 +38,14 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     ),
     [_WIN_ADJUST] = LAYOUT_tkl_ansi(
         KC_GRV,  KC_F1,    KC_F2,    KC_F3,     KC_F4,     KC_F5,    KC_F6,    KC_F7,   KC_F8,    KC_F9,    KC_F10,   KC_F11,   KC_F12,   EE_CLR,
-        KC_TAB,  MD_BLE1,  MD_BLE2,  MD_BLE3,   MD_24G,    KC_PSCR,  KC_SCRL,  KC_PAUS, KC_I,     KC_O,     KC_P,     UG_SPDD,  UG_SPDU,  UG_NEXT,
+        KC_TAB,  MD_BLE1,  MD_BLE2,  MD_BLE3,   MD_24G,    KC_PSCR,  KC_SCRL,  KC_PAUS, KC_I,     KC_O,     ST_SNAP,  UG_SPDD,  UG_SPDU,  UG_NEXT,
         KC_CAPS, TO(0),    TO(1),    KC_D,      KC_F,      KC_INS,   KC_HOME,  KC_PGUP, KC_K,     KC_L,     UG_HUED,  UG_HUEU,            KC_ENT,
         KC_LSFT, LOGO_TOG, LOGO_MOD, RM_SATD,   RM_SATU,   KC_DEL,   KC_END,   KC_PGDN, RM_VALD,  RM_VALU,            KC_UP,              QK_BAT,
         KC_LCTL, QK_WLO,   KC_LALT,                        RM_TOGG,                               KC_LEFT,  KC_DOWN,  KC_RGHT,  KC_NO
     ),
     [_MAC_ADJUST] = LAYOUT_tkl_ansi(
         KC_GRV,  KC_BRID,  KC_BRIU,  KC_MCTL,   KC_LPAD,   KC_5,     KC_6,     KC_MPRV, KC_MPLY,  KC_MNXT,  KC_MUTE,  KC_VOLD,  KC_VOLU,  EE_CLR,
-        KC_TAB,  MD_BLE1,  MD_BLE2,  MD_BLE3,   MD_24G,    KC_PSCR,  KC_SCRL,  KC_PAUS, KC_I,     KC_O,     KC_P,     UG_SPDD,  UG_SPDU,  UG_NEXT,
+        KC_TAB,  MD_BLE1,  MD_BLE2,  MD_BLE3,   MD_24G,    KC_PSCR,  KC_SCRL,  KC_PAUS, KC_I,     KC_O,     ST_SNAP,  UG_SPDD,  UG_SPDU,  UG_NEXT,
         KC_CAPS, TO(0),    TO(1),    KC_D,      KC_F,      KC_INS,   KC_HOME,  KC_PGUP, KC_K,     KC_PGUP,  UG_HUED,  UG_HUEU,            KC_ENT,
         KC_LSFT, LOGO_TOG, LOGO_MOD, RM_SATD,   RM_SATU,   KC_DEL,   KC_END,   KC_PGDN, RM_VALD,  RM_VALU,            KC_UP,              QK_BAT,
         KC_LCTL, KC_LALT,  KC_LGUI,                        RM_TOGG,                               KC_LEFT,  KC_DOWN,  KC_RGHT,  KC_NO
@@ -58,20 +64,31 @@ extern void          via_custom_value_command_kb(uint8_t *data, uint8_t length);
 #define STUDIO_FLASH_ADDR          (0x1C000UL - 2UL * 0x200UL) // 0x1BC00 (512B flash page below Keyboard_Info)
 #define STUDIO_ART_LEDS            61
 #define STUDIO_FLAG_ART_ENABLED    (1U << 0)
+#define STUDIO_FLAG_SNAP_KEY_BOUND (1U << 1)
+#define STUDIO_FLAG_SNAP_COLOR_SET (1U << 2)
+
+#define STUDIO_SNAP_AXIS_AD        (1U << 0)
+#define STUDIO_SNAP_AXIS_WS        (1U << 1)
+#define STUDIO_SNAP_AXES_MASK      (STUDIO_SNAP_AXIS_AD | STUDIO_SNAP_AXIS_WS)
+#define STUDIO_SNAP_DEFAULT_R      255
+#define STUDIO_SNAP_DEFAULT_G      68
+#define STUDIO_SNAP_DEFAULT_B      0
 
 #define STUDIO_REMAP_OFFSET ((((SYSCFG->REMAP) & SYSCFG_REMAP_REALBASE_MSK) >> SYSCFG_REMAP_REALBASE_POSS) << 12)
 
 enum {
-    STUDIO_VAL_TELEMETRY     = 0x01,
-    STUDIO_VAL_NKRO          = 0x02,
-    STUDIO_VAL_WIN_LOCK      = 0x03,
-    STUDIO_VAL_MAC_WIN_MODE  = 0x04,
-    STUDIO_VAL_RGB_IDLE_MIN  = 0x05,
-    STUDIO_VAL_SET_ART_CHUNK = 0x06,
-    STUDIO_VAL_GET_ART_CHUNK = 0x07,
-    STUDIO_VAL_ART_COMMIT    = 0x08,
-    STUDIO_VAL_LIVE_SYNC     = 0x09,
-    STUDIO_VAL_BOOTLOADER    = 0x7E,
+    STUDIO_VAL_TELEMETRY       = 0x01,
+    STUDIO_VAL_NKRO            = 0x02,
+    STUDIO_VAL_WIN_LOCK        = 0x03,
+    STUDIO_VAL_MAC_WIN_MODE    = 0x04,
+    STUDIO_VAL_RGB_IDLE_MIN    = 0x05,
+    STUDIO_VAL_SET_ART_CHUNK   = 0x06,
+    STUDIO_VAL_GET_ART_CHUNK   = 0x07,
+    STUDIO_VAL_ART_COMMIT      = 0x08,
+    STUDIO_VAL_LIVE_SYNC       = 0x09,
+    STUDIO_VAL_SNAP_TAP        = 0x0A,
+    STUDIO_VAL_SNAP_TAP_COLOR  = 0x0B,
+    STUDIO_VAL_BOOTLOADER      = 0x7E,
 };
 
 typedef struct __attribute__((aligned(4))) {
@@ -88,12 +105,26 @@ _Static_assert(sizeof(studio_flash_cfg_t) == 196, "studio_flash_cfg_t must stay 
 _Static_assert((sizeof(studio_flash_cfg_t) % 4) == 0, "studio_flash_cfg_t must be 4-byte aligned");
 _Static_assert(sizeof(studio_flash_cfg_t) <= 512, "studio_flash_cfg_t must fit 128 words in md_fc_program");
 
+typedef struct {
+    uint8_t key_neg;
+    uint8_t key_pos;
+    bool    neg_phys;
+    bool    pos_phys;
+    bool    socd_active;
+    uint8_t active_key;
+} snap_axis_t;
+
 static studio_flash_cfg_t g_studio_cfg;
 static uint8_t            g_studio_stage_art[STUDIO_ART_LEDS][3];
 static bool               g_studio_idle_sleeping = false;
 static bool               g_idle_saved_rgb_on    = false;
 static bool               g_pending_bootloader   = false;
 static uint32_t           g_bootloader_timer     = 0;
+static bool               g_snap_tap_enabled     = false;
+static snap_axis_t        g_snap_axes[2]         = {
+    {KC_A, KC_D, false, false, false, 0},
+    {KC_W, KC_S, false, false, false, 0},
+};
 
 static uint8_t studio_calc_checksum(const studio_flash_cfg_t *cfg) {
     const uint8_t *raw = (const uint8_t *)cfg;
@@ -169,7 +200,79 @@ static void studio_wake_rgb_if_sleeping(void) {
     }
 }
 
+static uint8_t studio_get_snap_axes(void) {
+    uint8_t axes = g_studio_cfg.reserved[3] & STUDIO_SNAP_AXES_MASK;
+    return axes ? axes : STUDIO_SNAP_AXES_MASK;
+}
+
+static void studio_get_snap_color(uint8_t *r, uint8_t *g, uint8_t *b) {
+    if (g_studio_cfg.flags & STUDIO_FLAG_SNAP_COLOR_SET) {
+        *r = g_studio_cfg.reserved[0];
+        *g = g_studio_cfg.reserved[1];
+        *b = g_studio_cfg.reserved[2];
+    } else {
+        *r = STUDIO_SNAP_DEFAULT_R;
+        *g = STUDIO_SNAP_DEFAULT_G;
+        *b = STUDIO_SNAP_DEFAULT_B;
+    }
+}
+
+static void snap_refresh_logo_leds(void) {
+#if LOGO_LED_ENABLE
+    Logo_Led_Update();
+    if (!rgb_matrix_is_enabled() && !rgb_matrix_get_suspend_state()) {
+        rgb_matrix_update_pwm_buffers();
+    }
+#endif
+}
+
+static void snap_reconcile_axis(snap_axis_t *axis, bool active_now) {
+    if (axis->socd_active == active_now) {
+        return;
+    }
+
+    if (active_now) {
+        if (axis->neg_phys && axis->pos_phys) {
+            unregister_code(axis->key_neg);
+            axis->active_key = axis->key_pos;
+        } else if (axis->neg_phys) {
+            axis->active_key = axis->key_neg;
+        } else if (axis->pos_phys) {
+            axis->active_key = axis->key_pos;
+        } else {
+            axis->active_key = 0;
+        }
+        axis->socd_active = true;
+    } else {
+        if (axis->neg_phys && axis->active_key != axis->key_neg) {
+            register_code(axis->key_neg);
+        }
+        if (axis->pos_phys && axis->active_key != axis->key_pos) {
+            register_code(axis->key_pos);
+        }
+        axis->active_key  = 0;
+        axis->socd_active = false;
+    }
+}
+
+static void snap_tap_apply(bool enabled, uint8_t axes_mask) {
+    uint8_t normalized_axes = axes_mask & STUDIO_SNAP_AXES_MASK;
+    if (!normalized_axes) {
+        normalized_axes = STUDIO_SNAP_AXES_MASK;
+    }
+
+    g_snap_tap_enabled = enabled;
+    snap_reconcile_axis(&g_snap_axes[0], enabled && ((normalized_axes & STUDIO_SNAP_AXIS_AD) != 0));
+    snap_reconcile_axis(&g_snap_axes[1], enabled && ((normalized_axes & STUDIO_SNAP_AXIS_WS) != 0));
+    snap_refresh_logo_leds();
+}
+
 static void studio_fill_telemetry(uint8_t *out) {
+    uint8_t snap_r = 0;
+    uint8_t snap_g = 0;
+    uint8_t snap_b = 0;
+    studio_get_snap_color(&snap_r, &snap_g, &snap_b);
+
     memset(out, 0, 29);
     out[0]  = 1;
     out[1]  = Keyboard_Info.Batt_Number;
@@ -188,6 +291,12 @@ static void studio_fill_telemetry(uint8_t *out) {
     out[14] = Keyboard_Info.Logo_On_Off;
     out[15] = Keyboard_Info.Logo_Brightness;
     out[16] = g_studio_idle_sleeping ? 1 : 0;
+    out[17] = g_snap_tap_enabled ? 1 : 0;
+    out[18] = studio_get_snap_axes();
+    out[19] = snap_r;
+    out[20] = snap_g;
+    out[21] = snap_b;
+    out[22] = 1; // Snap Tap feature capability marker
 }
 
 static void qk61_studio_via_command(uint8_t *data, uint8_t length) {
@@ -217,6 +326,13 @@ static void qk61_studio_via_command(uint8_t *data, uint8_t length) {
                 return;
             case STUDIO_VAL_RGB_IDLE_MIN:
                 value_data[0] = g_studio_cfg.rgb_idle_min;
+                return;
+            case STUDIO_VAL_SNAP_TAP:
+                value_data[0] = g_snap_tap_enabled ? 1 : 0;
+                value_data[1] = studio_get_snap_axes();
+                return;
+            case STUDIO_VAL_SNAP_TAP_COLOR:
+                studio_get_snap_color(&value_data[0], &value_data[1], &value_data[2]);
                 return;
             case STUDIO_VAL_GET_ART_CHUNK: {
                 uint8_t start = value_data[0];
@@ -345,6 +461,31 @@ static void qk61_studio_via_command(uint8_t *data, uint8_t length) {
                 }
                 return;
 
+            case STUDIO_VAL_SNAP_TAP: {
+                uint8_t next_axes = studio_get_snap_axes();
+                if ((value_data[1] & STUDIO_SNAP_AXES_MASK) != 0) {
+                    uint8_t req_axes = value_data[1] & STUDIO_SNAP_AXES_MASK;
+                    if (req_axes != g_studio_cfg.reserved[3]) {
+                        g_studio_cfg.reserved[3] = req_axes;
+                        studio_flash_save();
+                    }
+                    next_axes = req_axes;
+                }
+                snap_tap_apply(value_data[0] != 0, next_axes);
+                value_data[0] = g_snap_tap_enabled ? 1 : 0;
+                value_data[1] = studio_get_snap_axes();
+                return;
+            }
+
+            case STUDIO_VAL_SNAP_TAP_COLOR:
+                g_studio_cfg.reserved[0] = value_data[0];
+                g_studio_cfg.reserved[1] = value_data[1];
+                g_studio_cfg.reserved[2] = value_data[2];
+                g_studio_cfg.flags |= STUDIO_FLAG_SNAP_COLOR_SET;
+                studio_flash_save();
+                snap_refresh_logo_leds();
+                return;
+
             case STUDIO_VAL_BOOTLOADER:
                 if (value_data[0] == 0xA5 && value_data[1] == 0x5A && value_data[2] == 0xC1 && value_data[3] == 0xD0) {
                     value_data[4]        = 0xAA;
@@ -389,10 +530,92 @@ void via_custom_value_command(uint8_t *data, uint8_t length) {
 
 void keyboard_post_init_user(void) {
     studio_flash_load();
+    if (!(g_studio_cfg.flags & STUDIO_FLAG_SNAP_KEY_BOUND)) {
+        if (dynamic_keymap_get_keycode(2, 2, 10) == KC_P) {
+            dynamic_keymap_set_keycode(2, 2, 10, ST_SNAP);
+        }
+        if (dynamic_keymap_get_keycode(3, 2, 10) == KC_P) {
+            dynamic_keymap_set_keycode(3, 2, 10, ST_SNAP);
+        }
+        g_studio_cfg.flags |= STUDIO_FLAG_SNAP_KEY_BOUND;
+        studio_flash_save();
+    }
     if (g_studio_cfg.flags & STUDIO_FLAG_ART_ENABLED) {
         rgb_matrix_enable_noeeprom();
         rgb_matrix_mode_noeeprom(RGB_MATRIX_SIGNALRGB);
     }
+}
+
+bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (keycode == ST_SNAP) {
+        if (record->event.pressed) {
+            snap_tap_apply(!g_snap_tap_enabled, studio_get_snap_axes());
+        }
+        return false;
+    }
+
+    for (uint8_t i = 0; i < 2; i++) {
+        snap_axis_t *axis = &g_snap_axes[i];
+        if (keycode != axis->key_neg && keycode != axis->key_pos) {
+            continue;
+        }
+
+        bool    is_neg   = (keycode == axis->key_neg);
+        uint8_t key      = is_neg ? axis->key_neg : axis->key_pos;
+        uint8_t opposite = is_neg ? axis->key_pos : axis->key_neg;
+
+        if (is_neg) {
+            axis->neg_phys = record->event.pressed;
+        } else {
+            axis->pos_phys = record->event.pressed;
+        }
+
+        if (!axis->socd_active) {
+            return true;
+        }
+
+        if (record->event.pressed) {
+            if (axis->active_key == opposite) {
+                unregister_code(opposite);
+            }
+            if (axis->active_key != key) {
+                register_code(key);
+                axis->active_key = key;
+            }
+        } else {
+            bool opp_phys = is_neg ? axis->pos_phys : axis->neg_phys;
+            if (axis->active_key == key) {
+                unregister_code(key);
+                if (opp_phys) {
+                    register_code(opposite);
+                    axis->active_key = opposite;
+                } else {
+                    axis->active_key = 0;
+                }
+            }
+        }
+        return false;
+    }
+
+    return true;
+}
+
+bool logo_led_override_user(uint8_t led_start, uint8_t led_count) {
+    if (!g_snap_tap_enabled) {
+        return false;
+    }
+
+    uint8_t r = 0, g = 0, b = 0;
+    studio_get_snap_color(&r, &g, &b);
+
+    uint8_t sr = scale8(r, RGB_MATRIX_MAXIMUM_BRIGHTNESS);
+    uint8_t sg = scale8(g, RGB_MATRIX_MAXIMUM_BRIGHTNESS);
+    uint8_t sb = scale8(b, RGB_MATRIX_MAXIMUM_BRIGHTNESS);
+
+    for (uint8_t i = 0; i < led_count; i++) {
+        rgb_matrix_driver_set_color(led_start + i, sr, sg, sb);
+    }
+    return true;
 }
 
 void housekeeping_task_user(void) {

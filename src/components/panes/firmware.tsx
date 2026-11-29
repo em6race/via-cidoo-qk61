@@ -54,6 +54,25 @@ import {
 
 type Lang = 'uk' | 'en';
 
+const DEFAULT_SNAP_COLOR: [number, number, number] = [255, 68, 0];
+
+const rgbToHex = (rgb: [number, number, number]) =>
+  '#' +
+  rgb
+    .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+
+const hexToRgb = (hex: string): [number, number, number] | null => {
+  const m = hex.trim().match(/^#?([0-9a-f]{6})$/i);
+  if (!m) return null;
+  return [
+    parseInt(m[1].slice(0, 2), 16),
+    parseInt(m[1].slice(2, 4), 16),
+    parseInt(m[1].slice(4, 6), 16),
+  ];
+};
+
 const ScrollArea = styled(SpanOverflowCell)`
   flex: 1;
   border-top: none;
@@ -548,6 +567,9 @@ export const FirmwarePane: React.FC = () => {
     winLock?: boolean;
     macMode?: boolean;
     rgbIdleMinutes?: number;
+    snapTapEnabled?: boolean;
+    snapTapAxes?: number;
+    snapTapColor?: [number, number, number];
   }) => {
     setHwBusy(true);
     try {
@@ -588,8 +610,8 @@ export const FirmwarePane: React.FC = () => {
               </HeroTitleRow>
               <HeroSub>
                 {uk
-                  ? 'Офіційний VIA V3 JSON-профіль для CIDOO QK61 V2 вже інтегровано в програму — клавіатура розпізнається автоматично без ручного завантаження JSON. Нижче доступні телеметрія підключення, 21 фірмовий кейкод, експорт JSON та інструкція DFU-прошивки.'
-                  : 'The official VIA V3 definition for CIDOO QK61 V2 is pre-bundled inside this app so your keyboard is recognized automatically without manual sideloading. Inspect live status, export the JSON, browse all 21 custom keycodes, or review DFU flashing steps below.'}
+                  ? `Офіційний VIA V3 JSON-профіль для CIDOO QK61 V2 вже інтегровано в програму — клавіатура розпізнається автоматично без ручного завантаження JSON. Нижче доступні телеметрія підключення, профіль FACEIT Snap Tap (FN + P), ${CIDOO_QK61_V2_CUSTOM_KEYCODES.length} фірмових кейкодів, експорт JSON та інструкція DFU-прошивки.`
+                  : `The official VIA V3 definition for CIDOO QK61 V2 is pre-bundled inside this app so your keyboard is recognized automatically without manual sideloading. Inspect live status, FACEIT Snap Tap (FN + P), all ${CIDOO_QK61_V2_CUSTOM_KEYCODES.length} custom keycodes, JSON export, or DFU flashing steps below.`}
               </HeroSub>
             </div>
 
@@ -961,6 +983,204 @@ export const FirmwarePane: React.FC = () => {
                       </SecondaryBtn>
                     ))}
                   </div>
+
+                  {studioTelemetry.snapTapSupported ? (
+                    <div
+                      style={{
+                        marginTop: 4,
+                        padding: 12,
+                        borderRadius: 10,
+                        border: studioTelemetry.snapTapEnabled
+                          ? `1px solid rgb(${studioTelemetry.snapTapColor.join(',')})`
+                          : '1px solid var(--border_color_cell)',
+                        background: studioTelemetry.snapTapEnabled
+                          ? `rgba(${studioTelemetry.snapTapColor.join(',')}, 0.10)`
+                          : 'var(--bg_outside-accent)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                        }}
+                      >
+                        <div style={{fontSize: 13, fontWeight: 600, color: 'var(--color_label-highlighted)'}}>
+                          {uk
+                            ? 'Профіль FACEIT Snap Tap (SOCD · Last Input Priority)'
+                            : 'FACEIT Snap Tap Profile (SOCD · Last Input Priority)'}
+                        </div>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 600,
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                            border: '1px solid var(--border_color_cell)',
+                            color: studioTelemetry.snapTapEnabled
+                              ? `rgb(${studioTelemetry.snapTapColor.join(',')})`
+                              : 'var(--color_label)',
+                          }}
+                        >
+                          {studioTelemetry.snapTapEnabled
+                            ? uk
+                              ? 'FACEIT · SNAP TAP УВІМКНЕНО'
+                              : 'FACEIT · SNAP TAP ON'
+                            : uk
+                              ? 'Premier / Звичайний режим (ВИМК)'
+                              : 'Premier / Normal Mode (OFF)'}
+                        </span>
+                      </div>
+
+                      <div
+                        style={{
+                          fontSize: 12,
+                          lineHeight: 1.45,
+                          color: 'var(--color_label)',
+                        }}
+                      >
+                        {uk
+                          ? 'Перемикається гарячою клавішею FN + P прямо на клавіатурі (працює по Bluetooth, 2.4G і USB). Завжди стартує у звичайному режимі (OFF) після перезавантаження. Коли увімкнено — бічна Logo LED-панель загоряється індикатором нижче; при вимкненні повертається ваш базовий Logo LED.'
+                          : 'Toggles directly on the keyboard via FN + P (works autonomously over Bluetooth, 2.4G, and USB). Always boots OFF (Normal/Premier) after power-on. When ON, only the side Logo LED strip shows the indicator color below; when OFF, your saved Logo LED effect returns automatically.'}
+                      </div>
+
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          gap: 10,
+                        }}
+                      >
+                        <SecondaryBtn
+                          type="button"
+                          disabled={hwBusy}
+                          style={
+                            studioTelemetry.snapTapEnabled
+                              ? {
+                                  borderColor: `rgb(${studioTelemetry.snapTapColor.join(',')})`,
+                                  background: `rgba(${studioTelemetry.snapTapColor.join(',')}, 0.16)`,
+                                }
+                              : undefined
+                          }
+                          onClick={() =>
+                            handleHardwarePatch({
+                              snapTapEnabled: !studioTelemetry.snapTapEnabled,
+                            })
+                          }
+                        >
+                          {studioTelemetry.snapTapEnabled
+                            ? uk
+                              ? 'Перемкнути на Premier (OFF)'
+                              : 'Switch to Normal / Premier (OFF)'
+                            : uk
+                              ? 'Увімкнути FACEIT Snap Tap (ON)'
+                              : 'Enable FACEIT Snap Tap (ON)'}
+                        </SecondaryBtn>
+
+                        <SecondaryBtn
+                          type="button"
+                          disabled={hwBusy}
+                          style={{
+                            borderColor:
+                              studioTelemetry.snapTapAxes === 0x03
+                                ? 'var(--color_accent)'
+                                : undefined,
+                          }}
+                          onClick={() => handleHardwarePatch({snapTapAxes: 0x03})}
+                        >
+                          {uk ? 'Осі: W/S + A/D (Усі)' : 'Axes: W/S + A/D (All)'}
+                        </SecondaryBtn>
+
+                        <SecondaryBtn
+                          type="button"
+                          disabled={hwBusy}
+                          style={{
+                            borderColor:
+                              studioTelemetry.snapTapAxes === 0x01
+                                ? 'var(--color_accent)'
+                                : undefined,
+                          }}
+                          onClick={() => handleHardwarePatch({snapTapAxes: 0x01})}
+                        >
+                          {uk ? 'Лише A / D (Стрейфи)' : 'A / D Only (Strafe)'}
+                        </SecondaryBtn>
+
+                        <label
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            fontSize: 12,
+                            color: 'var(--color_label)',
+                            padding: '4px 10px',
+                            borderRadius: 8,
+                            border: '1px solid var(--border_color_cell)',
+                            cursor: 'pointer',
+                          }}
+                          title={
+                            uk
+                              ? 'Колір бічної Logo-панельки під час активного режиму FACEIT'
+                              : 'Side Logo strip color while FACEIT Snap Tap is active'
+                          }
+                        >
+                          <span>{uk ? 'Індикатор:' : 'Indicator:'}</span>
+                          <input
+                            type="color"
+                            aria-label="FACEIT indicator LED color"
+                            disabled={hwBusy}
+                            value={rgbToHex(studioTelemetry.snapTapColor)}
+                            onChange={(e) => {
+                              const parsed = hexToRgb(e.target.value);
+                              if (parsed) {
+                                handleHardwarePatch({snapTapColor: parsed});
+                              }
+                            }}
+                            style={{
+                              width: 24,
+                              height: 20,
+                              padding: 0,
+                              border: 'none',
+                              background: 'transparent',
+                              cursor: 'pointer',
+                            }}
+                          />
+                          <code>{rgbToHex(studioTelemetry.snapTapColor)}</code>
+                        </label>
+
+                        {rgbToHex(studioTelemetry.snapTapColor) !== rgbToHex(DEFAULT_SNAP_COLOR) && (
+                          <SecondaryBtn
+                            type="button"
+                            disabled={hwBusy}
+                            onClick={() =>
+                              handleHardwarePatch({snapTapColor: DEFAULT_SNAP_COLOR})
+                            }
+                          >
+                            {uk ? 'Скинути (#FF4400)' : 'Reset (#FF4400)'}
+                          </SecondaryBtn>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: 'var(--color_label)',
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: '1px solid var(--border_color_cell)',
+                      }}
+                    >
+                      {uk
+                        ? 'Для апаратного FACEIT Snap Tap (FN + P) оновіть прошивку до Studio v3 (0x53524703) через FIRMWARE.BIN.'
+                        : 'Update to Studio v3 firmware (0x53524703) via FIRMWARE.BIN to unlock hardware FACEIT Snap Tap (FN + P).'}
+                    </div>
+                  )}
                 </div>
               )}
               {eepromStatus && (
@@ -1045,8 +1265,8 @@ export const FirmwarePane: React.FC = () => {
               />
               <div>
                 {uk
-                  ? `Порада: Для поклавішного малювання («Сердечко» / SignalRGB + Flash-збереження, телеметрії та живого тесту матриці) завантажте готову відкриту прошивку v2 (0x53524702) кнопкою вище або зберіть із вихідних файлів у ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (76 404 Б). Офіційний заводський відкат (CIDOO QK61 V2 V0102 з cidootech.com) прошивається тим самим способом через FIRMWARE.BIN.`
-                  : `Tip: For live 61-key RGB painting (Heart / SignalRGB + Flash persistence, battery/OS telemetry, and live Matrix Tester), download v2 FIRMWARE.BIN (0x53524702) above or rebuild from ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (76,404 B). You can restore official stock firmware from cidootech.com anytime using FIRMWARE.BIN.`}
+                  ? `Порада: Для поклавішного малювання («Сердечко» / SignalRGB + Flash-збереження), FACEIT Snap Tap (FN + P з індикацією бічної Logo-панельки), телеметрії та живого тесту матриці завантажте готову відкриту прошивку v3 (0x53524703) кнопкою вище або зберіть із вихідних файлів у ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (77 324 Б). Офіційний заводський відкат (CIDOO QK61 V2 V0102 з cidootech.com) прошивається тим самим способом через FIRMWARE.BIN.`
+                  : `Tip: For live 61-key RGB painting (Heart / SignalRGB + Flash persistence), FACEIT Snap Tap (FN + P with Logo LED profile indicator), battery/OS telemetry, and live Matrix Tester, download v3 FIRMWARE.BIN (0x53524703) above or rebuild from ${CIDOO_QK61_V2_PROFILE.customFirmwareRepoPath} (77,324 B). You can restore official stock firmware from cidootech.com anytime using FIRMWARE.BIN.`}
               </div>
             </WarningNote>
           </SectionCard>

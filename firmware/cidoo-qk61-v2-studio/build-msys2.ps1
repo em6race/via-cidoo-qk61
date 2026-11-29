@@ -39,7 +39,7 @@ if (-not (Test-Path $QmkRepo)) {
     git -C $QmkRepo checkout $PinnedCommit
 } else {
     Write-Host "Using existing QMK tree at $QmkRepo"
-    git -C $QmkRepo checkout -- quantum/via.c
+    git -C $QmkRepo checkout -- quantum/via.c lib/rdmctmzt_common/user_logo_led.c lib/rdmctmzt_common/user_logo_led.h
 }
 
 Write-Host "Updating required submodules (chibios, chibios-contrib, printf, lufa)..."

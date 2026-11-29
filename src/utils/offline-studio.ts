@@ -63,8 +63,8 @@ const LAYER_1_CODES = [
 const LAYER_2_CODES = [
   // Row 0: Win Fn Layer
   'KC_GRV', 'KC_F1', 'KC_F2', 'KC_F3', 'KC_F4', 'KC_F5', 'KC_F6', 'KC_F7', 'KC_F8', 'KC_F9', 'KC_F10', 'KC_F11', 'KC_F12', 'QK_CLEAR_EEPROM',
-  // Row 1: BLE1..3, 2.4G, RGB Speed/Mode
-  'KC_TAB', 'CUSTOM(1)', 'CUSTOM(2)', 'CUSTOM(3)', 'CUSTOM(0)', 'KC_PSCR', 'KC_SLCK', 'KC_PAUS', 'KC_I', 'KC_O', 'KC_P', 'RGB_SPD', 'RGB_SPI', 'RGB_MOD',
+  // Row 1: BLE1..3, 2.4G, RGB Speed/Mode, FACEIT Snap Tap on Fn+P
+  'KC_TAB', 'CUSTOM(1)', 'CUSTOM(2)', 'CUSTOM(3)', 'CUSTOM(0)', 'KC_PSCR', 'KC_SLCK', 'KC_PAUS', 'KC_I', 'KC_O', 'ST_SNAP', 'RGB_SPD', 'RGB_SPI', 'RGB_MOD',
   // Row 2: TO(0)=Win, TO(1)=Mac, RGB Hue
   'KC_CAPS', 'TO(0)', 'TO(1)', 'KC_D', 'KC_F', 'KC_INS', 'KC_HOME', 'KC_PGUP', 'KC_K', 'KC_L', 'RGB_HUD', 'RGB_HUI', 'KC_ENT',
   // Row 3: Logo/RGB controls, Arrows Up, Batt
@@ -77,7 +77,7 @@ const LAYER_3_CODES = [
   // Row 0: Mac Fn Layer
   'KC_GRV', 'KC_BRID', 'KC_BRIU', 'KC_MCTL', 'KC_LPAD', 'KC_5', 'KC_6', 'KC_MPRV', 'KC_MPLY', 'KC_MNXT', 'KC_MUTE', 'KC_VOLD', 'KC_VOLU', 'QK_CLEAR_EEPROM',
   // Row 1
-  'KC_TAB', 'CUSTOM(1)', 'CUSTOM(2)', 'CUSTOM(3)', 'CUSTOM(0)', 'KC_PSCR', 'KC_SLCK', 'KC_PAUS', 'KC_I', 'KC_O', 'KC_P', 'RGB_SPD', 'RGB_SPI', 'RGB_MOD',
+  'KC_TAB', 'CUSTOM(1)', 'CUSTOM(2)', 'CUSTOM(3)', 'CUSTOM(0)', 'KC_PSCR', 'KC_SLCK', 'KC_PAUS', 'KC_I', 'KC_O', 'ST_SNAP', 'RGB_SPD', 'RGB_SPI', 'RGB_MOD',
   // Row 2
   'KC_CAPS', 'TO(0)', 'TO(1)', 'KC_D', 'KC_F', 'KC_INS', 'KC_HOME', 'KC_PGUP', 'KC_K', 'KC_PGUP', 'RGB_HUD', 'RGB_HUI', 'KC_ENT',
   // Row 3
