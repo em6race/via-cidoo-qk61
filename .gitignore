@@ -6,3 +6,6 @@ node_modules
 public/definitions
 dist
 dist-ssr
+graphify-out/.graphify_python
+graphify-out/.graphify_root
+graphify-out/cache/

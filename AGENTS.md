@@ -10,6 +10,13 @@ This repository is a customized VIA keyboard configurator tailored specifically 
 - **Firmware Pane (`/firmware`)**: `src/components/panes/firmware.tsx` displays live device/protocol/firmware info, the 21 custom QK61 V2 keycodes, DFU bootloader instructions, and JSON export/preview.
 - **Electronic Manual Pane (`/manual`)**: `src/components/panes/manual.tsx` provides the searchable offline bilingual (UA/EN) manual for tri-mode connectivity, FN combinations, RGB/Logo LED shortcuts, battery indicators, and troubleshooting.
 
+## Mandatory Knowledge Graph Workflow (`graphify`)
+- **Query before reading (`graphify-out/`)**: A persistent knowledge graph lives in `graphify-out/` (`graphify-out/graph.json`, `graphify-out/GRAPH_REPORT.md`, `graphify-out/graph.html`). To minimize token usage, **every agent MUST consult the graph first** before running broad codebase searches or reading multiple files:
+  - Run `graphify query "<question>"` (or `--dfs` / `--budget 1500`), `graphify path "<NodeA>" "<NodeB>"`, `graphify explain "<Symbol>"`, or read `graphify-out/GRAPH_REPORT.md` to locate exact files and line ranges.
+  - Only read the specific target lines (`StartLine`/`EndLine`) identified by the graph.
+- **Keep the graph up to date**: After adding, deleting, or modifying source/documentation files (and before committing), update the graph incrementally:
+  - Run `graphify update` (or `/graphify . --update` via the `graphify` skill) so `graphify-out/` stays in sync with the codebase.
+
 ## Build & Verification
 - If `node`/`npm` is not on the default PowerShell `PATH`, prepend `C:\Program Files\nodejs` to `PATH`.
 - Before committing, verify compilation and bundling with:
