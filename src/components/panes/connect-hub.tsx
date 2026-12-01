@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import styled, {keyframes} from 'styled-components';
+import styled from 'styled-components';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
   faBookOpen,
@@ -18,17 +18,6 @@ import {
 import {getLoadProgress} from 'src/store/keymapSlice';
 import {getSelectedDefinition} from 'src/store/definitionsSlice';
 
-const pulseHeart = keyframes`
-  0%, 100% {
-    opacity: 0.72;
-    filter: drop-shadow(0 0 6px rgba(255, 24, 118, 0.55));
-  }
-  50% {
-    opacity: 1;
-    filter: drop-shadow(0 0 13px rgba(255, 40, 130, 0.9));
-  }
-`;
-
 const HubWrapper = styled.div`
   width: 100%;
   flex: 1;
@@ -37,14 +26,9 @@ const HubWrapper = styled.div`
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 28px 20px 36px;
+  padding: 32px 24px 36px;
   box-sizing: border-box;
   overflow-y: auto;
-  background: radial-gradient(
-    circle at 50% 42%,
-    var(--bg_outside-accent) 0%,
-    transparent 70%
-  );
 `;
 
 const ShowcaseStack = styled.div`
@@ -113,22 +97,20 @@ const KeyCap = styled.div<{$grow: number; $heart?: boolean; $logo?: boolean}>`
   border: 1px solid
     ${(props) =>
       props.$heart
-        ? 'rgba(255, 58, 138, 0.72)'
+        ? 'rgba(244, 63, 94, 0.6)'
         : props.$logo
-          ? 'rgba(175, 135, 255, 0.4)'
+          ? 'rgba(59, 130, 246, 0.45)'
           : 'var(--border_color_cell)'};
   background: ${(props) =>
     props.$heart
-      ? 'radial-gradient(circle at 50% 65%, rgba(255, 22, 108, 0.58) 0%, rgba(255, 16, 95, 0.16) 75%)'
+      ? 'rgba(244, 63, 94, 0.22)'
       : props.$logo
-        ? 'rgba(170, 125, 255, 0.14)'
+        ? 'rgba(59, 130, 246, 0.14)'
         : 'color-mix(in srgb, var(--bg_control) 88%, transparent)'};
   color: ${(props) =>
     props.$heart
-      ? '#ff8ab8'
+      ? '#fda4af'
       : 'color-mix(in srgb, var(--color_label) 65%, transparent)'};
-  animation: ${(props) => (props.$heart ? pulseHeart : 'none')} 2.8s ease-in-out
-    infinite;
 
   @media (max-width: 560px) {
     height: 22px;
@@ -137,7 +119,7 @@ const KeyCap = styled.div<{$grow: number; $heart?: boolean; $logo?: boolean}>`
 `;
 
 const ConnectActionAnchor = styled.div`
-  margin-top: -18px;
+  margin-top: -16px;
   z-index: 3;
 `;
 
@@ -145,25 +127,26 @@ const ConnectPillButton = styled.button`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  height: 46px;
-  padding: 0 26px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: #121318;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #141720;
   color: #ffffff;
   font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 500;
+  letter-spacing: 0;
   cursor: pointer;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
-  transition: transform 140ms ease, background-color 140ms ease,
-    box-shadow 140ms ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 24px rgba(0, 0, 0, 0.28);
+  transition: transform 120ms ease, background-color 140ms ease,
+    border-color 140ms ease;
 
   &:hover:not(:disabled) {
-    transform: translateY(-1px);
-    background: #1d1f28;
-    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+    background: #1c212e;
+    border-color: rgba(59, 130, 246, 0.5);
   }
 
   &:active:not(:disabled) {

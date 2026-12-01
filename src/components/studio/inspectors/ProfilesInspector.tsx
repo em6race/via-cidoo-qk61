@@ -239,7 +239,7 @@ export const ProfilesInspector: React.FC = () => {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    setStatusMsg(t('Saved layout!'));
+    setStatusMsg(t('Saved layout'));
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -277,7 +277,7 @@ export const ProfilesInspector: React.FC = () => {
       if (parsed.behaviors) {
         dispatch(importBehaviorConfig(parsed.behaviors));
       }
-      setStatusMsg(t('Successfully updated layout!'));
+      setStatusMsg(t('Layout updated'));
     } catch {
       setErrorMsg(t('Could not load file: invalid data.'));
     }

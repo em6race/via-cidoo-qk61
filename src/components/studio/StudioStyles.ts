@@ -44,7 +44,7 @@ export const InspectorHeader = styled.div`
 
 export const InspectorTitle = styled.div`
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: #f3f4f6;
   display: flex;
   align-items: center;
@@ -54,10 +54,10 @@ export const InspectorTitle = styled.div`
 export const InspectorScroll = styled.div`
   flex: 1;
   min-height: 0;
-  padding: 12px 14px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   overflow-y: auto;
 `;
 
@@ -74,14 +74,14 @@ export const SubTabBar = styled.div`
 export const SubTabBtn = styled.button<{$active?: boolean}>`
   flex: 1;
   height: 28px;
-  padding: 0 5px;
+  padding: 0 8px;
   border-radius: 6px;
   border: 1px solid
     ${(p) => (p.$active ? 'rgba(59, 130, 246, 0.45)' : 'transparent')};
   background: ${(p) => (p.$active ? '#1a2234' : 'transparent')};
   color: ${(p) => (p.$active ? '#93c5fd' : '#9ca3af')};
-  font-size: 11.5px;
-  font-weight: ${(p) => (p.$active ? 600 : 500)};
+  font-size: 12px;
+  font-weight: ${(p) => (p.$active ? 500 : 400)};
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 140ms ease, color 140ms ease;
@@ -90,16 +90,21 @@ export const SubTabBtn = styled.button<{$active?: boolean}>`
     color: #f3f4f6;
     background: ${(p) => (p.$active ? '#1a2234' : 'rgba(255, 255, 255, 0.04)')};
   }
+
+  &:focus-visible {
+    outline: 2px solid rgba(59, 130, 246, 0.7);
+    outline-offset: 2px;
+  }
 `;
 
 export const Card = styled.section`
   background: #171b24;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  padding: 11px 12px;
+  border-radius: 12px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 `;
 
 export const CardHeader = styled.div`
@@ -112,15 +117,15 @@ export const CardHeader = styled.div`
 export const CardTitle = styled.h4`
   margin: 0;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: #e5e7eb;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 `;
 
 export const MutedText = styled.span`
-  font-size: 11.5px;
+  font-size: 12px;
   color: #9ca3af;
   line-height: 1.4;
 `;
@@ -129,8 +134,8 @@ export const MonoPill = styled.span<{$accent?: boolean}>`
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 7px;
-  border-radius: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
   background: ${(p) =>
     p.$accent ? 'rgba(59, 130, 246, 0.16)' : 'rgba(255, 255, 255, 0.05)'};
   border: 1px solid
@@ -148,10 +153,10 @@ export const PrimaryBtn = styled.button`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 30px;
+  gap: 8px;
+  height: 32px;
   padding: 0 12px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid #3b82f6;
   background: #2563eb;
   color: #ffffff;
@@ -159,11 +164,16 @@ export const PrimaryBtn = styled.button`
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   transition: background-color 140ms ease, opacity 140ms ease;
 
   &:hover:not(:disabled) {
     background: #1d4ed8;
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(59, 130, 246, 0.7);
+    outline-offset: 2px;
   }
 
   &:disabled {
@@ -176,10 +186,10 @@ export const StudioBtn = styled.button<{$active?: boolean; $danger?: boolean}>`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 29px;
-  padding: 0 10px;
-  border-radius: 7px;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
   border: 1px solid
     ${(p) =>
       p.$danger
@@ -207,6 +217,11 @@ export const StudioBtn = styled.button<{$active?: boolean; $danger?: boolean}>`
       p.$danger ? 'rgba(239, 68, 68, 0.7)' : 'rgba(59, 130, 246, 0.65)'};
   }
 
+  &:focus-visible {
+    outline: 2px solid rgba(59, 130, 246, 0.7);
+    outline-offset: 2px;
+  }
+
   &:disabled {
     opacity: 0.4;
     cursor: not-allowed;
@@ -216,7 +231,7 @@ export const StudioBtn = styled.button<{$active?: boolean; $danger?: boolean}>`
 export const TileGrid = styled.div<{$cols?: number}>`
   display: grid;
   grid-template-columns: repeat(${(p) => p.$cols ?? 3}, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 `;
 
 export const ActionTile = styled.button<{$active?: boolean}>`
@@ -224,16 +239,16 @@ export const ActionTile = styled.button<{$active?: boolean}>`
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 2px;
-  min-height: 38px;
-  padding: 6px 8px;
-  border-radius: 7px;
+  gap: 4px;
+  min-height: 40px;
+  padding: 8px;
+  border-radius: 8px;
   border: 1px solid
     ${(p) =>
       p.$active ? 'rgba(59, 130, 246, 0.6)' : 'rgba(255, 255, 255, 0.08)'};
   background: ${(p) => (p.$active ? 'rgba(59, 130, 246, 0.14)' : '#12151c')};
   color: ${(p) => (p.$active ? '#93c5fd' : '#e5e7eb')};
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -245,6 +260,11 @@ export const ActionTile = styled.button<{$active?: boolean}>`
     background: #1a202c;
   }
 
+  &:focus-visible {
+    outline: 2px solid rgba(59, 130, 246, 0.7);
+    outline-offset: 2px;
+  }
+
   &:disabled {
     opacity: 0.4;
     cursor: not-allowed;
@@ -252,9 +272,9 @@ export const ActionTile = styled.button<{$active?: boolean}>`
 `;
 
 export const InputField = styled.input`
-  height: 30px;
-  padding: 0 9px;
-  border-radius: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: #0f1218;
   color: #f3f4f6;
@@ -268,9 +288,9 @@ export const InputField = styled.input`
 `;
 
 export const SelectInput = styled.select`
-  height: 30px;
+  height: 32px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: #0f1218;
   color: #f3f4f6;
@@ -288,7 +308,7 @@ export const RowWrap = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 `;
 
 export const SpaceBetween = styled.div`

@@ -53,10 +53,10 @@ const BrandTitle = styled.div`
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: #f3f4f6;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
   white-space: nowrap;
 `;
 
@@ -72,11 +72,12 @@ const TelemetryChip = styled.div`
   align-items: center;
   gap: 8px;
   height: 28px;
-  padding: 0 10px;
-  border-radius: 7px;
+  padding: 0 12px;
+  border-radius: 8px;
   background: #0b0d10;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 11.5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: #d1d5db;
   white-space: nowrap;
 `;

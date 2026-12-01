@@ -240,10 +240,10 @@
     "semantic_hash": "939619ef6383147a506f534337f12cf1"
   },
   "src/components/inputs/tooltip.tsx": {
-    "mtime": 1795907187.8622406,
-    "seen": 1796153687.0337284,
-    "ast_hash": "08013f38b90b2b668b7047d25f19288a",
-    "semantic_hash": "08013f38b90b2b668b7047d25f19288a"
+    "mtime": 1796162506.8493786,
+    "seen": 1796162573.1542177,
+    "ast_hash": "54331a9700b555a163757cf427776466",
+    "semantic_hash": ""
   },
   "src/components/loading-text.tsx": {
     "mtime": 1795908552.2069082,
@@ -324,10 +324,10 @@
     "semantic_hash": "19711befb7b727f52090d83572f9d533"
   },
   "src/components/panes/configure-panes/layer-control.tsx": {
-    "mtime": 1795908882.9518113,
-    "seen": 1796153687.0337284,
-    "ast_hash": "5d5f263aaba0c1ca338507b7aee71693",
-    "semantic_hash": "5d5f263aaba0c1ca338507b7aee71693"
+    "mtime": 1796162503.4634678,
+    "seen": 1796162573.1542177,
+    "ast_hash": "7419617fd36032675bbeed32396bf6ef",
+    "semantic_hash": ""
   },
   "src/components/panes/configure-panes/lighting-studio.tsx": {
     "mtime": 1795957611.543177,
@@ -396,10 +396,10 @@
     "semantic_hash": "b2d566450cee01ab23c3c9167be3abe6"
   },
   "src/components/panes/connect-hub.tsx": {
-    "mtime": 1795956155.1544578,
-    "seen": 1796153687.0337284,
-    "ast_hash": "54096e0800967db2fec9fe1942552676",
-    "semantic_hash": "54096e0800967db2fec9fe1942552676"
+    "mtime": 1796162505.7932763,
+    "seen": 1796162573.1542177,
+    "ast_hash": "4bb2087f0386c9eb9d0eb7618a94840f",
+    "semantic_hash": ""
   },
   "src/components/panes/errors.tsx": {
     "mtime": 1795909913.9594386,
@@ -468,10 +468,10 @@
     "semantic_hash": "87333b9c05f0b6cb46b244d84dd3c37f"
   },
   "src/components/studio/StudioStyles.ts": {
-    "mtime": 1795976258.5230372,
-    "seen": 1796153687.0337284,
-    "ast_hash": "a973d5cebde7212b36a14461bb95a924",
-    "semantic_hash": "a973d5cebde7212b36a14461bb95a924"
+    "mtime": 1796162500.1351225,
+    "seen": 1796162573.1542177,
+    "ast_hash": "7ac4db97996af64877891c51d480f975",
+    "semantic_hash": ""
   },
   "src/components/studio/StudioTypes.ts": {
     "mtime": 1795976257.6167722,
@@ -480,10 +480,10 @@
     "semantic_hash": "38ec3aaa7ffac302428fd2183e0bc6c0"
   },
   "src/components/studio/TopBar.tsx": {
-    "mtime": 1795974386.3904696,
-    "seen": 1796153687.0337284,
-    "ast_hash": "c0e01298eb9cff8b9c736673136e9207",
-    "semantic_hash": "c0e01298eb9cff8b9c736673136e9207"
+    "mtime": 1796162501.2153907,
+    "seen": 1796162573.1552267,
+    "ast_hash": "f6af140eba681269b9979499ffae398c",
+    "semantic_hash": ""
   },
   "src/components/studio/UtilityDrawers.tsx": {
     "mtime": 1795974328.9183779,
@@ -510,10 +510,10 @@
     "semantic_hash": "cdf94a00b0ab4f7f2ff1dced9e0a4cd4"
   },
   "src/components/studio/inspectors/ProfilesInspector.tsx": {
-    "mtime": 1795974274.448596,
-    "seen": 1796153687.0337284,
-    "ast_hash": "683ef8636591b62fa55db49921b3fce0",
-    "semantic_hash": "683ef8636591b62fa55db49921b3fce0"
+    "mtime": 1796162509.619148,
+    "seen": 1796162573.1552267,
+    "ast_hash": "47a0188fc83c0661ffa9762a3e9f18a6",
+    "semantic_hash": ""
   },
   "src/components/studio/inspectors/RemapInspector.tsx": {
     "mtime": 1795976566.4574134,
@@ -1494,10 +1494,10 @@
     "semantic_hash": "1e09e115b1e17e055f7d3e2ff6ed2688"
   },
   "AGENTS.md": {
-    "mtime": 1795909940.6589985,
-    "seen": 1796153687.0337284,
-    "ast_hash": "d887cc6623ae135d7de5fd11d4672418",
-    "semantic_hash": "d887cc6623ae135d7de5fd11d4672418"
+    "mtime": 1796153711.2895925,
+    "seen": 1796162573.1552267,
+    "ast_hash": "efb2a1d43b6da5df09b6c8254eac363d",
+    "semantic_hash": ""
   },
   "README.md": {
     "mtime": 1795955827.1498265,
@@ -1516,5 +1516,95 @@
     "seen": 1796153687.0337284,
     "ast_hash": "9f4b380f0169987ca8133bd14802bebc",
     "semantic_hash": "9f4b380f0169987ca8133bd14802bebc"
+  },
+  "index.html": {
+    "mtime": 1795973683.721905,
+    "seen": 1796162573.1552267,
+    "ast_hash": "ef4a01843d04f31f4ca605048eee206b",
+    "semantic_hash": ""
+  },
+  "public/robots.txt": {
+    "mtime": 1795907187.829125,
+    "seen": 1796162573.1552267,
+    "ast_hash": "61c27d2cd39a713f7829422c3d9edcc7",
+    "semantic_hash": ""
+  },
+  "public/android-chrome-192x192.png": {
+    "mtime": 1795907187.7769108,
+    "seen": 1796162573.1552267,
+    "ast_hash": "d9e4336f3e8513b03114e5be2f93dac3",
+    "semantic_hash": ""
+  },
+  "public/android-chrome-512x512.png": {
+    "mtime": 1795907187.7784154,
+    "seen": 1796162573.1552267,
+    "ast_hash": "b918362e7ea99892cf7c7db6c4780d0b",
+    "semantic_hash": ""
+  },
+  "public/apple-touch-icon.png": {
+    "mtime": 1795907187.7784154,
+    "seen": 1796162573.1552267,
+    "ast_hash": "d48725bcd03b289f5905e5676ea89cc1",
+    "semantic_hash": ""
+  },
+  "public/favicon-16x16.png": {
+    "mtime": 1795907187.7804224,
+    "seen": 1796162573.1552267,
+    "ast_hash": "540cd2fd524266e1326d904e9cd0d08f",
+    "semantic_hash": ""
+  },
+  "public/favicon-32x32.png": {
+    "mtime": 1795907187.7804224,
+    "seen": 1796162573.1552267,
+    "ast_hash": "2ec776d378a7b0c2faf7a38786b064ba",
+    "semantic_hash": ""
+  },
+  "public/mstile-144x144.png": {
+    "mtime": 1795907187.827002,
+    "seen": 1796162573.1552267,
+    "ast_hash": "695a06dd3947b2d5d2ceceb18428934d",
+    "semantic_hash": ""
+  },
+  "public/mstile-150x150.png": {
+    "mtime": 1795907187.827536,
+    "seen": 1796162573.1552267,
+    "ast_hash": "e248789e525505554e599c8936a85b5c",
+    "semantic_hash": ""
+  },
+  "public/mstile-310x150.png": {
+    "mtime": 1795907187.8280706,
+    "seen": 1796162573.1552267,
+    "ast_hash": "e39e3204010929e4e9fff6a8e3dc325d",
+    "semantic_hash": ""
+  },
+  "public/mstile-310x310.png": {
+    "mtime": 1795907187.8280706,
+    "seen": 1796162573.1552267,
+    "ast_hash": "96d8653eb967b68bcd6487f326dc9e08",
+    "semantic_hash": ""
+  },
+  "public/mstile-70x70.png": {
+    "mtime": 1795907187.8285894,
+    "seen": 1796162573.1552267,
+    "ast_hash": "3da1ff808beb9f0369d4daa9b93550bc",
+    "semantic_hash": ""
+  },
+  "public/safari-pinned-tab.svg": {
+    "mtime": 1795907187.8297138,
+    "seen": 1796162573.1552267,
+    "ast_hash": "6432b4ab6c6f3c54247a8ae603bda586",
+    "semantic_hash": ""
+  },
+  "src/assets/images/chippy_600.png": {
+    "mtime": 1795907187.8377447,
+    "seen": 1796162573.1552267,
+    "ast_hash": "86d61cf00994b69744663423ad7b0394",
+    "semantic_hash": ""
+  },
+  "package-lock.json": {
+    "mtime": 1795909990.101406,
+    "seen": 1796162573.1552267,
+    "ast_hash": "00f80342523b2320492f391ae46c3c43",
+    "semantic_hash": ""
   }
 }

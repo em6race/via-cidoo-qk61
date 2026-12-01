@@ -37,11 +37,10 @@ const Container = styled.div`
 
 const Label = styled.span`
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   color: var(--color_label);
-  margin-right: 2px;
+  margin-right: 4px;
 `;
 
 const LayerPills = styled.div`
@@ -146,10 +145,9 @@ const ToolsMenu = styled.div`
 
 const ToolsSectionTitle = styled.div`
   padding: 4px 8px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   color: var(--color_label);
 `;
 
